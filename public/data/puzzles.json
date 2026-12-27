@@ -1410,14 +1410,6 @@
       "question": "https://www.genrank.com/ko-kr/q/{slug}",
       "category": "https://www.genrank.com/ko-kr/c/{key}",
       "entity": "https://www.genrank.com/ko-kr/e/{slug}"
-    },
-    "linkCheck": {
-      "checkedAt": "2026-12-28T03:39:07+09:00",
-      "total": 102,
-      "ok200": 102,
-      "non200": 0,
-      "replaced": 0,
-      "fallback": "https://www.genrank.com"
     }
   },
   "questions": {

@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
-"""〈딱 한 바퀴 / Close the Loop〉 SSG 생성기.
+"""〈딱 한 바퀴 / Close the Loop〉 SSG 생성기 (v4).
 
 public/data/puzzles.json 을 읽어
-  public/play/{id}/index.html   대표 판(featured) 각각의 개별 URL 페이지
-                                (고유 <title>·description·canonical·OG·Twitter Card·JSON-LD·본문)
+  public/data/insights.json    데이터 인사이트(경합 질문·허브 브랜드·카테고리 밀도) — build_insights.py
+  public/index.html            JS 없이도 읽히는 홈 정적 본문(용도 1줄 · 데이터 인사이트 · 원문 링크 · 절대 URL 메타)
+  public/play/{id}/index.html   전체 판(117) 각각의 개별 URL 페이지
+                                (고유 <title>·description·canonical·OG·Twitter Card·JSON-LD·경합 질문/브랜드 원문 링크)
   public/og/default.png         기본 OG 카드 1200×630 (종이색 인쇄 퍼즐 톤)
-  public/og/{id}.png            대표 판별 OG 카드 1200×630
-  public/sitemap.xml            메인 + 대표 판 페이지
+  public/og/{id}.png            대표 12판 OG 카드 1200×630 (나머지 판은 default.png 사용)
+  public/sitemap.xml            메인 + 전체 판
   public/robots.txt             Allow: / (noindex 없음)
 
 경로 규칙:
   --base-url https://user.github.io/repo  → canonical·og:url·og:image·sitemap 이 절대 URL
-  --base-url 없음(PUBLIC_BASE_URL 없음)   → 상대 경로(../../...) 로 생성
+  지정하지 않으면 DEFAULT_BASE_URL(공개 저장소 Pages 주소)을 쓴다.
 
 단독 실행:
   python3 scripts/generate_ssg.py
-  python3 scripts/generate_ssg.py --base-url https://user.github.io/genrank-close-the-loop
+  python3 scripts/generate_ssg.py --base-url https://hongyeongchan50-collab.github.io/close-the-loop
 build_puzzles.py 가 직접 호출하고, fetch_weekly.py 는 원자적 교체 뒤에 호출한다.
 """
 from __future__ import annotations
@@ -25,12 +27,22 @@ import html
 import json
 import math
 import os
+import re
 import shutil
 import sys
+import urllib.parse
 from datetime import date
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_insights  # noqa: E402
+
+DEFAULT_BASE_URL = "https://hongyeongchan50-collab.github.io/close-the-loop"
+TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
+PURPOSE_TEXT = ("AI 추천이 정말 같은 답을 내는지 궁금한 사람이 매일 1분, "
+                "같은 답변에 함께 나온 브랜드 묶음을 맞춰 보는 일일 퍼즐.")
 
 PAPER = "#F6F3EC"
 PAPER_DEEP = "#EFEADF"
@@ -89,6 +101,12 @@ def _esc(s) -> str:
     return html.escape(str(s if s is not None else ""), quote=True)
 
 
+def resolve_base_url(base_url: str | None) -> str:
+    """canonical·og·sitemap 에 쓸 절대 기준 URL. 비어 있으면 공개 Pages 주소."""
+    val = (base_url or os.environ.get("PUBLIC_BASE_URL") or DEFAULT_BASE_URL).strip()
+    return val.rstrip("/")
+
+
 def site_root(base_url: str) -> str:
     return base_url.rstrip("/") + "/" if base_url else "/"
 
@@ -103,6 +121,14 @@ def og_image_url(base_url: str, name: str) -> str:
     if base_url:
         return f"{base_url.rstrip('/')}/og/{name}"
     return f"../../og/{name}"
+
+
+def question_url(slug: str) -> str:
+    return f"https://www.genrank.com/ko-kr/q/{slug}"
+
+
+def conflict_slugs(p) -> list[str]:
+    return sorted({s for v in (p.get("initial", {}).get("conflict") or []) for s in (v.get("slugs") or [])})
 
 
 def start_names(p) -> list:
@@ -140,8 +166,7 @@ def initial_conflict_summary(p) -> tuple[int, int]:
 
 def page_title(data, p) -> str:
     names = start_names(p)
-    head = " → ".join(names[:3]) + (" 외" if len(names) > 3 else "")
-    return f"{p['tier']} {p['size']}칸 {short_name(data, p)} — {head} | 딱 한 바퀴"
+    return f"{p['tier']} {p['size']}칸 {short_name(data, p)} — {' → '.join(names)} | 딱 한 바퀴"
 
 
 def page_description(data, p) -> str:
@@ -350,6 +375,7 @@ def make_default_og(data, fonts, out_path: Path):
 
 
 # ------------------------------------------------------------------- HTML
+# ------------------------------------------------------------------- HTML
 PAGE_TEMPLATE = """<!doctype html>
 <html lang="ko">
 <head>
@@ -387,6 +413,7 @@ PAGE_TEMPLATE = """<!doctype html>
       <p class="week-tag">측정 주 <time datetime="{week}">{week}</time> 시작 · KST</p>
     </div>
     <h1>{h1}</h1>
+    <p class="purpose">{purpose}</p>
     <p class="rule">
       <strong>다 이어졌는데, 한 장이 겹쳤어요.</strong>
       원 위의 이름 둘을 바꿔 틈마다 다른 질문 한 장을 꽂아 원을 닫으세요.
@@ -397,6 +424,11 @@ PAGE_TEMPLATE = """<!doctype html>
 
   <main class="layout">
     <section class="game" aria-label="퍼즐 보드">
+      <div class="daily-strip" id="daily-strip">
+        <p class="daily-strip__label"><span class="daily-strip__tag">오늘의 판</span> <time id="daily-date" datetime="{week}">KST 날짜 기준 매일 새 판</time></p>
+        <p class="daily-strip__stats">푼 판 <strong id="solved-count">0</strong> / <span id="total-count">{total_puzzles}</span> · 연속 <strong id="streak-count">0</strong>일</p>
+        <button type="button" class="btn" id="btn-daily" hidden>오늘의 판 열기</button>
+      </div>
       <div class="game__bar">
         <div class="meters" aria-live="polite">
           <span class="meter"><span class="meter__label">연결</span> <strong id="match-count">– / –</strong></span>
@@ -415,6 +447,7 @@ PAGE_TEMPLATE = """<!doctype html>
         <svg id="board" viewBox="0 0 640 640" role="group" aria-label="원형 퍼즐 보드"></svg>
       </div>
 
+      <div id="load-error" class="load-error" role="alert" hidden></div>
       <div id="hint-line" class="hint-line" hidden></div>
       <div id="status" class="status" role="status" aria-live="polite"></div>
     </section>
@@ -451,8 +484,12 @@ PAGE_TEMPLATE = """<!doctype html>
     <h2>{tier} {size}칸 {short} 퍼즐 안내</h2>
     <p>{description}</p>
     <p>원 위의 이름: {names_line}. 틈마다 서로 다른 질문 한 장을 꽂으면 원이 닫힙니다. 최소 교환 횟수는 {min_swaps}번입니다.</p>
-    <p>원문 데이터: <a href="https://www.genrank.com" target="_blank" rel="noopener">GenRank.com</a> · 카테고리: <a href="{category_url}" target="_blank" rel="noopener">{category_name}</a> · 측정 주 {week}.
-      <a href="../../">전체 판 목록으로 돌아가기</a></p>
+    <p><strong>이 판의 경합 질문</strong><br>{conflict_links}</p>
+    <p><strong>원 위의 브랜드 원문</strong><br>{brand_links}</p>
+    <p>원문 데이터: <a href="https://www.genrank.com" target="_blank" rel="noopener">GenRank.com</a>
+      · 카테고리: <a href="{category_url}" target="_blank" rel="noopener">{category_url}</a>
+      · 측정 주 {week}.
+      <a href="../../#insights">데이터에서 찾은 사실</a> · <a href="../../">전체 판 목록으로 돌아가기</a></p>
   </article>
 
   <footer class="site-foot">
@@ -478,15 +515,38 @@ PAGE_TEMPLATE = """<!doctype html>
 """
 
 
+def render_conflict_links(data, p) -> str:
+    qs = data.get("questions", {})
+    out = []
+    for slug in conflict_slugs(p):
+        q = qs.get(slug, {})
+        text = q.get("text") or slug
+        url = q.get("url") or question_url(slug)
+        out.append(f'<a href="{_esc(url)}" target="_blank" rel="noopener">{_esc(url)}</a> ({_esc(text)})')
+    return "<br>".join(out) or "경합 질문 없음"
+
+
+def render_brand_links(p) -> str:
+    out = []
+    for nd in p["nodes"]:
+        url = nd.get("url")
+        if url:
+            out.append(f'<a href="{_esc(url)}" target="_blank" rel="noopener">{_esc(nd["label"])}</a>')
+        else:
+            out.append(_esc(nd["label"]))
+    return " · ".join(out)
+
+
 def render_page(data, p, base_url: str) -> str:
+    base = resolve_base_url(base_url)
     title = page_title(data, p)
     desc = page_description(data, p)
-    canonical = page_url(base_url, p["id"])
-    ogimg = og_image_url(base_url, f"{p['id']}.png")
+    canonical = page_url(base, p["id"])
+    ogimg = og_image_url(base, f"{p['id']}.png" if p.get("featured") else "default.png")
     short = short_name(data, p)
     names = start_names(p)
     names_line = " → ".join(names)
-    root = site_root(base_url)
+    root = site_root(base)
     h1 = f"{p['tier']} {p['size']}칸 {short} — {names_line}"
     jsonld = {
         "@context": "https://schema.org",
@@ -541,56 +601,278 @@ def render_page(data, p, base_url: str) -> str:
         short=_esc(short),
         week=_esc(data["meta"]["weekStart"]),
         h1=_esc(h1),
+        purpose=_esc(PURPOSE_TEXT),
         min_swaps=p["minSwaps"],
         names_line=_esc(names_line),
+        total_puzzles=len(data["puzzles"]),
+        conflict_links=render_conflict_links(data, p),
+        brand_links=render_brand_links(p),
         category_url=_esc(p["categoryUrl"]),
         category_name=_esc(p["categoryName"]),
         boot_json=boot_json,
     )
 
 
-def build_sitemap(data, base_url: str) -> str:
+# ------------------------------------------------------------------ 홈 초기 HTML (JS 없이도 읽히는 정적 본문)
+def render_insights_html(insights: dict) -> str:
+    week = insights.get("weekStart", "")
+    totals = insights.get("totals", {})
+    n = totals.get("puzzles", 0)
+    out = []
+    out.append('<section class="insights" id="insights" aria-labelledby="insights-title">')
+    out.append('  <div class="insights__head">')
+    out.append(f'    <p class="kicker">DATA NOTES · 측정 주 {_esc(week)} · 출처: GenRank.com</p>')
+    out.append('    <h2 id="insights-title">데이터에서 찾은 사실</h2>')
+    out.append(f'    <p class="insights__lead">GenRank.com 공개 API v2의 측정 주 <strong>{_esc(week)}</strong> 응답으로 만든 '
+               f'{n}판을 계산한 값입니다. 같은 답변에서 두 브랜드가 함께 나온 질문을 세었습니다. '
+               f'계산 결과 JSON: <a href="data/insights.json"><code>data/insights.json</code></a></p>')
+    out.append('    <ul class="insights__summary">')
+    for s in insights.get("summary", []):
+        out.append(f'      <li>{_esc(s)}</li>')
+    out.append('    </ul>')
+    out.append('  </div>')
+    out.append('  <div class="insights__grid">')
+
+    # 1) 경합 질문 TOP 5
+    out.append('    <article class="insight-card" id="insight-conflict">')
+    out.append('      <h3>경합을 가장 많이 만드는 질문 TOP 5</h3>')
+    out.append(f'      <p class="insight-card__note">{n}판 가운데 이 질문이 경합 틈에 등장한 판 수와 비율 · '
+               '질문을 누르면 GenRank.com 원문이 열립니다</p>')
+    out.append('      <ol class="insight-list">')
+    for it in insights.get("topConflictQuestions", []):
+        url = it["url"]
+        oid = it["openPuzzleId"]
+        out.append('        <li class="insight-item">')
+        out.append(f'          <span class="insight-item__no">{it["rank"]:02d}</span>')
+        out.append('          <div class="insight-item__body">')
+        out.append(f'            <p class="insight-item__title"><a href="{_esc(url)}" target="_blank" rel="noopener">'
+                   f'{_esc(it["text"])}</a><span class="insight-item__n">{it["count"]}판 · {it["sharePct"]}%</span></p>')
+        out.append(f'            <p class="insight-item__url"><a href="{_esc(url)}" target="_blank" rel="noopener">'
+                   f'{_esc(url)}</a></p>')
+        out.append(f'            <p class="insight-item__go"><a href="play/{_esc(oid)}/" data-open-puzzle="{_esc(oid)}">'
+                   f'이 질문이 얽힌 판 열기 · {_esc(oid)}</a></p>')
+        out.append('          </div>')
+        out.append('        </li>')
+    out.append('      </ol>')
+    out.append('    </article>')
+
+    # 2) 허브 브랜드 TOP 5
+    out.append('    <article class="insight-card" id="insight-brands">')
+    out.append('      <h3>가장 많은 원에 등장한 허브 브랜드 TOP 5</h3>')
+    out.append(f'      <p class="insight-card__note">{n}판 중 이 브랜드가 원 위에 놓인 판 수와 비율 · '
+               '브랜드 이름을 누르면 GenRank.com 원문이 열립니다</p>')
+    out.append('      <ol class="insight-list">')
+    for it in insights.get("topHubBrands", []):
+        url = it.get("url") or "https://www.genrank.com"
+        shown = urllib.parse.unquote(url)
+        oid = it["openPuzzleId"]
+        out.append('        <li class="insight-item">')
+        out.append(f'          <span class="insight-item__no">{it["rank"]:02d}</span>')
+        out.append('          <div class="insight-item__body">')
+        out.append(f'            <p class="insight-item__title"><a href="{_esc(url)}" target="_blank" rel="noopener">'
+                   f'{_esc(it["label"])}</a><span class="insight-item__n">{it["count"]}판 · {it["sharePct"]}%</span></p>')
+        out.append(f'            <p class="insight-item__url"><a href="{_esc(url)}" target="_blank" rel="noopener">'
+                   f'{_esc(shown)}</a></p>')
+        out.append(f'            <p class="insight-item__go"><a href="play/{_esc(oid)}/" data-open-puzzle="{_esc(oid)}">'
+                   f'이 브랜드가 나온 판 열기 · {_esc(oid)}</a></p>')
+        out.append('          </div>')
+        out.append('        </li>')
+    out.append('      </ol>')
+    out.append('    </article>')
+    out.append('  </div>')
+
+    # 3) 카테고리별 루프 생성 밀도
+    den = insights.get("categoryDensity", {})
+    rows = den.get("rows", [])
+    out.append('  <div class="insight-table" id="insight-density">')
+    out.append('    <h3>카테고리별 루프 생성 밀도</h3>')
+    out.append('    <p class="insight-card__note">후보 브랜드 부분집합 2,211개(4·5·6칸 전수) 중 이웃이 모두 이어지고 '
+               '난이도 규칙(입문 1수 · 중급/상급 2~3수)을 만족해 판이 될 수 있는 비율. '
+               '선별 판은 다양성 캡을 적용한 이번 주 최종 판 수입니다.</p>')
+    out.append('    <div class="table-scroll" tabindex="0" role="region" aria-label="카테고리별 루프 생성 밀도 표">')
+    out.append('      <table>')
+    out.append('        <thead>')
+    out.append('          <tr><th scope="col">카테고리</th><th scope="col" class="num">문항</th>'
+               '<th scope="col" class="num">완성 원</th><th scope="col" class="num">노이즈 제외</th>'
+               '<th scope="col" class="num">조건 충족</th><th scope="col">생성 밀도</th>'
+               '<th scope="col" class="num">선별 판</th><th scope="col">원문</th></tr>')
+    out.append('        </thead>')
+    out.append('        <tbody>')
+    for r in rows:
+        cls = ' class="is-dropped"' if r["status"] == "dropped" else ""
+        out.append(f'          <tr{cls}>')
+        out.append(f'            <th scope="row">{_esc(r["shortName"])}<br>'
+                   f'<span class="insight-table__full">{_esc(r["name"])}</span></th>')
+        out.append(f'            <td class="num">{r["questionsUsed"]}</td>')
+        out.append(f'            <td class="num">{r["subsetsWithComplete"]:,}</td>')
+        out.append(f'            <td class="num">{r["subsetsNoiseRejected"]:,}</td>')
+        out.append(f'            <td class="num">{r["allowedTotal"]:,} / {r["subsetsTotal"]:,}</td>')
+        out.append(f'            <td><span class="density-bar" aria-hidden="true"><span '
+                   f'style="width:{r["densityBarPct"]}%"></span></span>{r["densityPct"]:.2f}%</td>')
+        out.append(f'            <td class="num"><strong>{r["puzzles"]}</strong></td>')
+        out.append(f'            <td><a href="{_esc(r["url"])}" target="_blank" rel="noopener">{_esc(r["url"])}</a></td>')
+        out.append('          </tr>')
+    out.append('        </tbody>')
+    out.append('      </table>')
+    out.append('    </div>')
+    out.append('    <p class="table-hint">표가 넓어 작은 화면에서는 좌우로 밀어 볼 수 있습니다.</p>')
+    noise_notes = []
+    for r in rows:
+        if r["subsetsNoiseRejected"] > 0:
+            nr = r.get("noiseReasons") or {}
+            noise_notes.append(f'{r["shortName"]} {r["subsetsNoiseRejected"]:,}개 제외'
+                               f'(중복 {nr.get("duplicate", 0):,} · TV 혼재 {nr.get("tvMix", 0):,})')
+    if noise_notes:
+        out.append(f'    <p class="insight-card__note insight-card__note--tight">노이즈 규칙 ⑤로 제외한 부분집합 — '
+                   f'{_esc(" / ".join(noise_notes))}</p>')
+    drop_rows = den.get("droppedReasons", [])
+    if drop_rows:
+        drops = " / ".join(f'{d["shortName"]}: {d["reason"]}' for d in drop_rows)
+        out.append(f'    <p class="insight-card__note insight-card__note--drop">자동 탈락 사유 — {_esc(drops)}</p>')
+    out.append('  </div>')
+
+    # 4) GenRank.com 원문 링크 (카테고리 · 질문)
+    out.append('  <nav class="source-links" aria-label="GenRank.com 원문 링크">')
+    out.append('    <h3>GenRank.com 원문 링크</h3>')
+    out.append('    <p class="source-links__label">카테고리 원문</p>')
+    out.append('    <ul class="source-links__list">')
+    for r in rows:
+        out.append(f'      <li><a href="{_esc(r["url"])}" target="_blank" rel="noopener">{_esc(r["url"])}</a>'
+                   f' <span class="source-links__note">{_esc(r["shortName"])} · {r["puzzles"]}판</span></li>')
+    out.append('    </ul>')
+    out.append('    <p class="source-links__label">질문 원문 (경합이 많은 순)</p>')
+    out.append('    <ul class="source-links__list">')
+    for it in insights.get("conflictQuestionIndex", [])[:10]:
+        out.append(f'      <li><a href="{_esc(it["url"])}" target="_blank" rel="noopener">{_esc(it["url"])}</a>'
+                   f' <span class="source-links__note">{_esc(it["text"])} · {it["count"]}판</span></li>')
+    out.append('    </ul>')
+    out.append('  </nav>')
+    out.append('</section>')
+    return "\n".join(out)
+
+
+def render_index_html(data, insights, base_url) -> str:
+    base = resolve_base_url(base_url)
+    root = site_root(base)
     week = data["meta"]["weekStart"]
-    def loc(path: str) -> str:
-        if base_url:
-            return base_url.rstrip("/") + path
-        return path
-    urls = [("<loc>%s</loc>" % loc("/"), "daily", "1.0")]
+    counts = data["meta"]["counts"]
+    tpl = (TEMPLATE_DIR / "index.html").read_text(encoding="utf-8")
+    featured = [p for p in data["puzzles"] if p.get("featured")]
+    title = "딱 한 바퀴 — AI가 함께 추천한 브랜드를 잇는 GenRank.com 일일 퍼즐"
+    description = (f"원 위의 브랜드 둘을 바꿔 모든 틈에 서로 다른 GenRank.com 질문 한 장을 꽂아 원을 닫는 일일 퍼즐. "
+                   f"측정 주 {week} · {counts['puzzles']}판 · {counts['categories']}개 카테고리 · "
+                   f"{counts['brands']}개 브랜드 · {counts['questions']}개 질문. 출처: GenRank.com")
+    counts_line = (f"측정 주 {week} · {counts['puzzles']}판 · {counts['categories']}개 카테고리 · "
+                   f"{counts['brands']}개 브랜드 · {counts['questions']}개 질문 · 출처: GenRank.com")
+    jsonld = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "WebSite",
+                "@id": root + "#website",
+                "url": root,
+                "name": "딱 한 바퀴 — Close the Loop",
+                "description": description,
+                "inLanguage": "ko",
+            },
+            {
+                "@type": "ItemList",
+                "@id": root + "#featured",
+                "name": "대표 판",
+                "numberOfItems": len(featured),
+                "itemListElement": [
+                    {"@type": "ListItem", "position": i + 1, "name": page_title(data, p),
+                     "url": page_url(base, p["id"])}
+                    for i, p in enumerate(featured)
+                ],
+            },
+            {
+                "@type": "Dataset",
+                "@id": root + "#insights",
+                "name": "딱 한 바퀴 데이터에서 찾은 사실",
+                "description": " ".join(insights.get("summary", [])),
+                "url": root + "data/insights.json",
+                "isAccessibleForFree": True,
+                "inLanguage": "ko",
+                "isBasedOn": {"@type": "Dataset", "name": f"GenRank.com 공개 API v2 (측정 주 {week})",
+                              "url": "https://www.genrank.com"},
+            },
+        ],
+    }
+    jsonld_text = json.dumps(jsonld, ensure_ascii=False).replace("</", "<\\/")
+    featured_links = " · ".join(
+        f'<a href="play/{_esc(p["id"])}/">{_esc(p["tier"])} {p["size"]}칸 {_esc(short_name(data, p))}</a>'
+        for p in featured
+    )
+    replacements = {
+        "title": _esc(title),
+        "description": _esc(description),
+        "canonical": _esc(root),
+        "og_url": _esc(root),
+        "og_image": _esc(og_image_url(base, "default.png")),
+        "og_image_alt": _esc("딱 한 바퀴 — 다 이어졌는데, 한 장이 겹쳤어요."),
+        "week": _esc(week),
+        "purpose": _esc(PURPOSE_TEXT),
+        "counts_line": _esc(counts_line),
+        "puzzle_count": str(counts["puzzles"]),
+        "insights_html": render_insights_html(insights),
+        "featured_links": featured_links,
+        "jsonld": jsonld_text,
+    }
+
+    def repl(m):
+        key = m.group(1)
+        if key not in replacements:
+            raise KeyError(f"index 템플릿의 알 수 없는 자리표시자: {key}")
+        return replacements[key]
+
+    return re.sub(r"\{\{(\w+)\}\}", repl, tpl)
+
+
+def build_sitemap(data, base_url: str) -> str:
+    base = resolve_base_url(base_url)
+    week = data["meta"]["weekStart"]
+    urls = [(base + "/", "daily", "1.0")]
     for p in data["puzzles"]:
-        if p.get("featured"):
-            urls.append((f"<loc>{loc('/play/' + p['id'] + '/')}</loc>", "weekly", "0.8"))
+        urls.append((f"{base}/play/{p['id']}/", "weekly", "0.8" if p.get("featured") else "0.6"))
     body = []
-    for u, freq, prio in urls:
-        body.append(f"  <url>\n    {u}\n    <lastmod>{week}</lastmod>\n    <changefreq>{freq}</changefreq>\n    <priority>{prio}</priority>\n  </url>")
+    for loc, freq, prio in urls:
+        body.append(f"  <url>\n    <loc>{_esc(loc)}</loc>\n    <lastmod>{_esc(week)}</lastmod>\n"
+                    f"    <changefreq>{freq}</changefreq>\n    <priority>{prio}</priority>\n  </url>")
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
             + "\n".join(body) + "\n</urlset>\n")
 
 
 def build_robots(base_url: str) -> str:
-    sm = (base_url.rstrip("/") + "/sitemap.xml") if base_url else "/sitemap.xml"
-    return f"User-agent: *\nAllow: /\n\nSitemap: {sm}\n"
+    base = resolve_base_url(base_url)
+    return f"User-agent: *\nAllow: /\n\nSitemap: {base}/sitemap.xml\n"
 
 
 def generate(public_dir: Path, data: dict, base_url: str = "", make_og: bool = True) -> dict:
     public_dir = Path(public_dir)
+    base = resolve_base_url(base_url)
+    insights = build_insights.write_insights(public_dir, data)
+
     play_dir = public_dir / "play"
     og_dir = public_dir / "og"
     play_dir.mkdir(parents=True, exist_ok=True)
     if make_og:
         og_dir.mkdir(parents=True, exist_ok=True)
 
-    featured = [p for p in data["puzzles"] if p.get("featured")]
-    keep_ids = {p["id"] for p in featured}
-    # 오래된 대표 판 페이지 정리
+    puzzles = data["puzzles"]
+    featured = [p for p in puzzles if p.get("featured")]
+    keep_ids = {p["id"] for p in puzzles}
+    # 오래된 판 페이지 정리
     for d in sorted(play_dir.iterdir()):
         if d.is_dir() and d.name not in keep_ids:
             shutil.rmtree(d, ignore_errors=True)
 
-    for p in featured:
+    # 전체 판 SSG (대표 + 비대표 모두)
+    for p in puzzles:
         d = play_dir / p["id"]
         d.mkdir(parents=True, exist_ok=True)
-        (d / "index.html").write_text(render_page(data, p, base_url), encoding="utf-8")
+        (d / "index.html").write_text(render_page(data, p, base), encoding="utf-8")
 
     og_count = 0
     if make_og:
@@ -598,8 +880,6 @@ def generate(public_dir: Path, data: dict, base_url: str = "", make_og: bool = T
         missing = [k for k, v in fonts.items() if not v]
         if missing:
             raise RuntimeError(f"OG 이미지용 한글 폰트를 찾지 못함: {missing} (NOTO_FONT_DIR 로 지정)")
-        if fonts["mono"] == fonts["sans"]:
-            pass
         make_default_og(data, fonts, og_dir / "default.png")
         og_count += 1
         for p in featured:
@@ -610,16 +890,18 @@ def generate(public_dir: Path, data: dict, base_url: str = "", make_og: bool = T
             if f.name not in keep_og:
                 f.unlink()
 
-    (public_dir / "sitemap.xml").write_text(build_sitemap(data, base_url), encoding="utf-8")
-    (public_dir / "robots.txt").write_text(build_robots(base_url), encoding="utf-8")
-    return {"pages": len(featured), "ogImages": og_count,
-            "sitemap": "sitemap.xml", "robots": "robots.txt",
-            "ids": [p["id"] for p in featured]}
+    (public_dir / "index.html").write_text(render_index_html(data, insights, base), encoding="utf-8")
+    (public_dir / "sitemap.xml").write_text(build_sitemap(data, base), encoding="utf-8")
+    (public_dir / "robots.txt").write_text(build_robots(base), encoding="utf-8")
+    return {"pages": len(puzzles), "featured": len(featured), "ogImages": og_count,
+            "insights": "data/insights.json", "index": "index.html",
+            "sitemap": "sitemap.xml", "robots": "robots.txt", "baseUrl": base,
+            "ids": [p["id"] for p in puzzles]}
 
 
 def main(argv=None):
     base = Path(__file__).resolve().parent.parent
-    ap = argparse.ArgumentParser(description="〈딱 한 바퀴〉 SSG + OG + sitemap 생성")
+    ap = argparse.ArgumentParser(description="〈딱 한 바퀴〉 SSG + OG + insights + sitemap 생성")
     ap.add_argument("--data", default=str(base / "public" / "data" / "puzzles.json"))
     ap.add_argument("--public", default=str(base / "public"))
     ap.add_argument("--base-url", default=os.environ.get("PUBLIC_BASE_URL", ""))
@@ -628,7 +910,8 @@ def main(argv=None):
     data_path = Path(args.data)
     data = json.loads(data_path.read_text(encoding="utf-8"))
     res = generate(Path(args.public), data, base_url=args.base_url, make_og=not args.no_og)
-    print(f"[ssg] play 페이지 {res['pages']}개 · OG {res['ogImages']}개 · sitemap {res['sitemap']} · robots {res['robots']}")
+    print(f"[ssg] index 1개 · play 페이지 {res['pages']}개(대표 {res['featured']}) · OG {res['ogImages']}개 · "
+          f"insights {res['insights']} · sitemap {res['sitemap']} · robots {res['robots']} · base {res['baseUrl']}")
     return 0
 
 

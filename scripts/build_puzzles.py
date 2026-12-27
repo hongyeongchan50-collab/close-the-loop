@@ -1618,7 +1618,8 @@ def main():
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import generate_ssg
         ssg = generate_ssg.generate(public_dir, data, base_url=args.base_url, make_og=True)
-        print(f"[ssg] play 페이지 {ssg['pages']}개 · OG {ssg['ogImages']}개 · sitemap {ssg['sitemap']} · robots {ssg['robots']}")
+        print(f"[ssg] index 1개 · play 페이지 {ssg['pages']}개(대표 {ssg['featured']}) · OG {ssg['ogImages']}개 · "
+              f"insights {ssg['insights']} · sitemap {ssg['sitemap']} · robots {ssg['robots']} · base {ssg['baseUrl']}")
         leak2 = leak_scan(public_dir, data, raw_dirs)
         if not leak2["ok"]:
             for problem in leak2["problems"][:20]:

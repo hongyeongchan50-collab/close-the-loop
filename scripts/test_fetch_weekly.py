@@ -252,6 +252,14 @@ def main():
             (work / "public" / "og" / "sw-6-01.png").exists() and (work / "public" / "sitemap.xml").exists()
         check("3b2) 교체 뒤 SSG 재생성(fetch_weekly 연동): play/sw-6-01/index.html 새 측정 주 · OG · sitemap",
               ssg_ok, f"page={ssg_page.exists()}")
+        ins_path = work / "public" / "data" / "insights.json"
+        idx_path = work / "public" / "index.html"
+        ord_page = work / "public" / "play" / "gm-4-13" / "index.html"
+        v4_ok = (ins_path.exists() and json.loads(ins_path.read_text(encoding="utf-8")).get("weekStart") == NEW_WEEK and
+                 idx_path.exists() and NEW_WEEK in idx_path.read_text(encoding="utf-8", errors="replace") and
+                 ord_page.exists() and NEW_WEEK in ord_page.read_text(encoding="utf-8", errors="replace"))
+        check("3b3) 교체 뒤 v4 산출물 재생성: data/insights.json 새 측정 주 · index.html 새 측정 주 · 비대표 판(gm-4-13) SSG 갱신",
+              v4_ok, f"insights={ins_path.exists()} index={idx_path.exists()} nonFeatured={ord_page.exists()}")
         # 두 번째 실행: /runs 가 304 → 캐시 본문으로 최신 주 확인 → 변경 없음
         hits_before = len(STATE.hits)
         r2 = run_fetch(api_base, data_path, work / ".cache")

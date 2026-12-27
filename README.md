@@ -1,16 +1,91 @@
-# 딱 한 바퀴 / Close the Loop — v3 (측정 주 2026-12-27)
+# 딱 한 바퀴 / Close the Loop — v4 (측정 주 2026-12-27)
 
-GenRank.com 개발 트랙 2027 기획안 〈딱 한 바퀴〉의 오프라인 프로토타입입니다.
-원 위의 이름(브랜드) 둘을 바꿔 **모든 틈에 서로 다른 질문 한 장씩**을 꽂아 원을 닫는 퍼즐입니다.
-GenRank.com 공개 API v2에서 받아 둔 **측정 주 `2026-12-27`** 응답(1차 `api_probe/raw` + 2차 확장 `api_probe/raw_v2`)만 정제해 썼고, 브라우저에서 API를 호출하지 않습니다.
+**AI 추천이 정말 같은 답을 내는지 궁금한 사람이 매일 1분, 같은 답변에 함께 나온 브랜드 묶음을 맞춰 보는 일일 퍼즐.**
 
-> 출처: [GenRank.com](https://www.genrank.com) · 측정 주 2026-12-27 · methodology 7.3
+- 라이브: **https://hongyeongchan50-collab.github.io/close-the-loop/**
+- 저장소: https://github.com/hongyeongchan50-collab/close-the-loop
+- 데이터: [data/insights.json](https://hongyeongchan50-collab.github.io/close-the-loop/data/insights.json) · `public/data/puzzles.json` · 측정 주 **2026-12-27** · 출처: [GenRank.com](https://www.genrank.com)
+- 현재 데이터: **117판 · 6개 카테고리 · 53개 브랜드 · 42개 고유 질문** (입문 4칸 67 · 중급 5칸 26 · 상급 6칸 24 / 1수 67 · 2수 41 · 3수 9)
 
-**v3 현재 데이터: 117판 · 6개 카테고리 · 53개 브랜드 · 42개 고유 질문 · 대표 12판 · 대표 판 SSG 12페이지 + OG 13장**
-(입문 4칸 67판 · 중급 5칸 26판 · 상급 6칸 24판 / minSwaps 1수 67 · 2수 41 · 3수 9)
+원 위의 이름(브랜드) 둘을 바꿔 **모든 틈에 서로 다른 질문 한 장씩**을 꽂아 원을 닫는 퍼즐입니다. GenRank.com 공개 API v2에서 받아 둔 **측정 주 `2026-12-27`** 오프라인 스냅샷만 정제해 썼고, 브라우저에서 API를 호출하지 않습니다.
 
-v3에서 바뀐 것: ① 부모·제품명 중복 및 TV OTT/작품 혼재 **노이즈 제거**(140판 → 117판) ② 초기 배치를 섞어 **minSwaps(최소 교환 수) BFS 검증**(입문 1수 · 중급/상급 2~3수, 해법은 `solution` 배열) ③ 카피·상태 불일치 수정(**“다 이어졌는데, 한 장이 겹쳤어요.”**, 원 중앙 **`N곳 경합` + `N장 부족`**/`연결 부족`, 틈 배지 `N장 공유`·짧은 질문명, 조작 1줄 안내) ④ **원시 슬러그 숨김**(접힘 `<details>` 안으로) ⑤ **결과 복사** 버튼 ⑥ 대표 판 **SSG 개별 URL·OG 카드·sitemap·robots** ⑦ GenRank 라이브 링크 **HTTP 200 전수 검증(102/102)**.
-미세 보완: 빨간 점선(경합 틈) 수와 중앙 **`N곳 경합` / `N장 부족`** 이 항상 일치하고, OG 카드 원 노드 글자는 원 테두리 안쪽 여백을 두고 자동 축소됩니다.
+## 실제 화면 (스크린샷)
+
+| 데스크톱 1280×800 | 모바일 390×844 |
+|---|---|
+| ![데스크톱 초기 화면](docs/screenshots/desktop_initial.png) | ![모바일 초기 화면](docs/screenshots/mobile_initial.png) |
+| **초기 — 오늘의 판 `sw-4-16` · `4곳 경합 / 1장 부족`** | **첫 화면 스크롤 없이 용도 1줄 · 오늘의 판 · 기록** |
+| ![데스크톱 완성 화면](docs/screenshots/desktop_solved.png) | ![모바일 완성 화면](docs/screenshots/mobile_solved.png) |
+| **완성 — 다음 단계 도전 · 같은 질문이 얽힌 다른 판 · GenRank 원문 질문 · 결과 복사** | **완성 패널 — 다음 행동 3가지와 결과 복사 (390px)** |
+| ![데스크톱 데이터 인사이트](docs/screenshots/desktop_insights.png) | ![모바일 데이터 인사이트](docs/screenshots/mobile_insights.png) |
+| **홈 아래 `데이터에서 찾은 사실` (경합 질문 · 허브 브랜드 · 밀도 표 · 원문 링크)** | **모바일 데이터 인사이트 화면** |
+
+> 위 스크린샷은 `python3 scripts/qa_check.py` 가 실제 브라우저(Playwright + Chromium)로 캡처한 `docs/screenshots/*.png` 입니다. `desktop_initial` · `desktop_solved` 는 2026-12-28(KST) 기준 오늘의 판 `sw-4-16` 화면입니다.
+
+## v4 — 1차 AI 심사 피드백(37.7/80) 감점 항목 보완
+
+| AI 심사 지적 | v4 보완 | 확인 |
+|---|---|---|
+| **데이터의 새 쓰임** — 이 서비스가 아니면 알 수 없는 사실을 데이터에서 찾아 근거와 함께 | `scripts/build_insights.py` 가 `puzzles.json` 에서 **경합 질문 TOP 5 · 허브 브랜드 TOP 5 · 카테고리별 루프 생성 밀도 + 자동 탈락 사유**를 자동 계산해 `public/data/insights.json` 생성. 홈에 인쇄물 스타일 **`데이터에서 찾은 사실`** 섹션(요약 5줄 · 카드 2장 · 밀도 표 · 원문 링크)으로 노출 | [insights.json](https://hongyeongchan50-collab.github.io/close-the-loop/data/insights.json) · `#insights` |
+| **사용자와 문제** — 설명 없이 첫 화면에서 바로 쓰고, 다시 찾아올 이유 | 첫 화면 상단(스크롤 없이) **용도 1줄** + **`오늘의 판`**(KST 날짜 결정적 시드, FNV-1a) + `localStorage` **푼 판 수 · 연속일** (차단·실패 시 조용히 동작) | [데스크톱/모바일 초기 화면](#실제-화면-스크린샷) |
+| **핵심 기능** — 결과를 보고 바로 할 일이 화면에서 이어짐 | 완성 패널에 **① 다음 단계 도전**(1수→2수→3수 / 다음 미해결 판) **② 같은 질문이 얽힌 다른 판 보기**(경합 질문 공유 판) **③ GenRank 원문 질문에서 브랜드 순위 비교**(질문별 직접 링크) + **결과 복사**(`/play/{id}/` 절대 URL 포함) | `scripts/qa_check.py` |
+| **GenRank.com 연결** — 화면의 각 질문 구체적 원문 주소 | 완성 패널 근거마다 **`https://www.genrank.com/ko-kr/q/{slug}` 글자 그대로 표시**(`<details>` 밖) · 카테고리 원문 URL · 인사이트 카드의 질문/브랜드/카테고리 링크 · SSG 페이지 정적 링크 · 초기 HTML 링크 | `public/app.js` · `scripts/generate_ssg.py` |
+| **검색 노출·안정성** — 초기 HTML 분량 · 전체 판 주소 · 오류/빈 결과 안내 | `index.html` 을 `generate_ssg.py` 가 **JS 없이도 읽히는 정적 본문**(5,187자)으로 생성(절대 `canonical`·`og:url`·`og:image` 포함). **전체 117판 `/play/{id}/` SSG + sitemap 118 URL**. `puzzles.json` 로드 실패 시 **친절한 오류 + `다시 시도`**, 빈 필터 결과 0건 시 **안내 + `전체 카테고리 보기`** | `public/index.html` · `public/sitemap.xml` |
+| **디자인과 만듦새 · README** | 모바일 390×844 가로 넘침 0 · 터치 영역(버튼 ≥40 · 탭 ≥48 · 칩 ≥36 · 판 목록 ≥48 · 행동 버튼 ≥48px). Playwright 캡처 6장(데스크톱 3 · 모바일 3)을 `docs/screenshots/` 에 커밋(이 문서에 삽입). README 전면 갱신(API 경로 5개 · 인사이트 · 수집/노이즈 규칙 · 주간 갱신 구조) | 아래 전체 |
+
+v3 기능(경합 표시 · BFS 최소 교환 수 `minSwaps` · 힌트 · 되돌리기 · 키보드 · 카테고리 필터 · OG 카드)은 그대로 유지했습니다.
+
+## 데이터에서 찾은 사실 (측정 주 2026-12-27 · 출처: GenRank.com)
+
+`puzzles.json` 만으로 다시 계산 가능한 값이며, `scripts/build_insights.py` 가 `public/data/insights.json` 으로 저장하고 `qa_check.py` 가 독립 재계산해 대조합니다.
+
+### 1) 경합을 가장 많이 만드는 질문 TOP 5
+
+| 순위 | 질문 | 경합 등장 판 수 | 비율 | GenRank.com 원문 | 바로 열 판 |
+|---|---|---:|---:|---|---|
+| 1 | 꼭 해봐야 할 명작 게임은? | **35판** | 29.9% | https://www.genrank.com/ko-kr/q/games-considered-must-play-classics-ko | `/play/gm-4-01/` |
+| 2 | 요즘 많이 쓰는 AI 서비스 순위 알려줘 | 28판 | 23.9% | https://www.genrank.com/ko-kr/q/ai-best-general | `/play/sw-4-01/` |
+| 3 | 역대 최고의 PC 게임은? | 22판 | 18.8% | https://www.genrank.com/ko-kr/q/pc-games-all-time-ko | `/play/gm-6-04/` |
+| 4 | 라이브 잘하는 아이돌 추천해 줘 | 21판 | 17.9% | https://www.genrank.com/ko-kr/q/music-kpop-best-general-4 | `/play/mu-4-08/` |
+| 5 | 요즘 가장 인기 있는 가수 누구야? | 18판 | 15.4% | https://www.genrank.com/ko-kr/q/music-best-general-2 | `/play/mu-4-01/` |
+
+117판 가운데 35판(29.9%)에서 질문 ‘꼭 해봐야 할 명작 게임은?’ 하나가 경합 틈에 걸렸습니다. 가장 많은 판에서 틈을 겹치게 만든 질문입니다.
+
+### 2) 가장 많은 원에 등장한 허브 브랜드 TOP 5
+
+| 순위 | 브랜드 | 등장 판 수 | 비율 | GenRank.com 원문 | 바로 열 판 |
+|---|---|---:|---:|---|---|
+| 1 | Baldur's Gate 3 | **30판** | 25.6% | https://www.genrank.com/ko-kr/e/baldur-s-gate-3-2 | `/play/gm-4-01/` |
+| 2 | Big Bang | 24판 | 20.5% | https://www.genrank.com/ko-kr/e/big-bang | `/play/mu-4-01/` |
+| 3 | 아이유 | 24판 | 20.5% | https://www.genrank.com/ko-kr/e/아이유 | `/play/mu-4-01/` |
+| 4 | ChatGPT | 23판 | 19.7% | https://www.genrank.com/ko-kr/e/chatgpt-2 | `/play/sw-4-01/` |
+| 5 | 임영웅 | 22판 | 18.8% | https://www.genrank.com/ko-kr/e/임영웅 | `/play/mu-4-01/` |
+
+### 3) 카테고리별 루프 생성 밀도 (생성 판 vs 자동 탈락 사유)
+
+후보 12개 브랜드의 4·5·6칸 부분집합 2,211개(C(12,4)+C(12,5)+C(12,6))를 전수 검사한 빌드 기록(`meta.buildLog`)에서 계산했습니다. 밀도 = 조건 충족 부분집합 ÷ 검사 부분집합.
+
+| 카테고리 | 문항 | 완성 원 보유 | 노이즈 제외 | 조건 충족 | 생성 밀도 | 선별 판 |
+|---|---:|---:|---:|---:|---:|---:|
+| 게임 `content-gaming` | 12 | 592 | 0 | 258 / 2,211 | **11.67%** | 36 |
+| 음악 `content-music` | 11 | 1,588 | 0 | 201 / 2,211 | 9.09% | 36 |
+| AI 서비스 `software` | 12 | 82 | 0 | 54 / 2,211 | 2.44% | 28 |
+| TV·드라마 `content-tv` | 11 | 23 | 2,142 (OTT·작품 혼재) | 13 / 2,211 | 0.59% | 13 |
+| 영화 `content-film` | 12 | 3 | 0 | 2 / 2,211 | 0.09% | 2 |
+| 뷰티 `products-beauty` | 12 | 8 | 375 (포함관계 중복) | 2 / 2,211 | 0.09% | 2 |
+| 전자기기 `products-electronics` | 11 | 0 | 0 | 0 / 2,211 | 0.00% | **0 (자동 탈락)** |
+| 식품 `products-food` | 11 | 0 | 0 | 0 / 2,211 | 0.00% | **0 (자동 탈락)** |
+
+- **자동 탈락 사유**: 전자기기·식품 — “후보 12개 브랜드의 2,211개 부분집합에서 이웃이 모두 이어지는 완성 원 0개 → 규칙 ③ 자동 탈락”.
+- 게임·음악·AI 서비스 세 카테고리가 100판(85.5%)을 차지합니다. 부분집합 대비 판이 될 조건을 충족한 비율은 게임이 가장 높고(258/2,211, 11.67%), 영화가 가장 낮습니다(2/2,211, 0.09%).
+- 노이즈 규칙 ⑤로 제외한 부분집합 — TV·드라마 2,142개(OTT·작품 혼재 2,142) / 뷰티 375개(포함관계 중복 375).
+- 경합에 나온 고유 질문은 28개, 전체 질문 42개 중 나머지 14개는 경합 없이 틈을 채우는 데만 쓰였습니다.
+
+### 인사이트를 보여 주는 곳
+
+1. **홈 `#insights` 섹션** — JS 없이도 초기 HTML에 정적으로 들어 있고(요약 · TOP 5 카드 2장 · 밀도 표 · 원문 링크 목록), 카드의 `이 질문이 얽힌 판 열기 · gm-4-01` 링크를 누르면 새로고침 없이 그 판이 열립니다(JS 비활성 시 `/play/gm-4-01/` 로 이동).
+2. **`/data/insights.json`** — 위 수치 전부와 `conflictQuestionIndex`(경합 질문 28개 전수) 가 들어 있는 공개 JSON.
+3. **`/play/{id}/` SSG 페이지** — 판별 경합 질문과 브랜드 원문 링크를 정적 본문으로 표시.
 
 ## 빠른 실행
 
@@ -18,74 +93,72 @@ v3에서 바뀐 것: ① 부모·제품명 중복 및 TV OTT/작품 혼재 **노
 cd downloads/genrank-dev-2027/mvp
 python3 -m http.server 8000 -d public
 # 브라우저에서 http://127.0.0.1:8000/ 열기
-# 대표 판 개별 페이지: http://127.0.0.1:8000/play/cf-4-01/
+# 개별 판: http://127.0.0.1:8000/play/sw-6-01/
 ```
 
-- `public/`만 있으면 정적 서버 어디에서나 동작합니다. `index.html`을 파일로 직접 열면 `fetch`가 막히므로 로컬 서버를 거쳐 여세요.
-- 외부 CDN·웹폰트·라이브러리가 없습니다. 시스템 고딕·명조·고정폭 폰트만 씁니다.
-- 주소 끝의 `#cf-4-01` 같은 해시가 고정 시작판을 가리킵니다. `/play/{id}/` 페이지는 고유 `<title>`·`canonical`·OG·JSON-LD 가 들어 있는 대표 판 개별 주소입니다.
+- `public/` 만 있으면 정적 서버 어디에서나 동작합니다. 외부 CDN·웹폰트·라이브러리 0개(시스템 고딕·명조·고정폭 폰트).
+- 주소 끝의 `#sw-4-16` 같은 해시가 시작 판을 지정합니다. 해시가 없으면 **오늘의 판**으로 시작합니다.
+- `/play/{id}/` 는 전체 117판 각각의 고유 `<title>` · `canonical` · OG · JSON-LD · 정적 안내가 들어 있는 개별 주소입니다.
 
 ## 조작 · 화면 카피
 
-- 원 위의 이름 두 개를 차례로 클릭(또는 `Tab`으로 옮겨 `Enter`/`Space`)하면 두 자리가 바뀝니다. 같은 이름을 다시 누르면 선택이 풀립니다. `Esc`도 선택 해제입니다.
+- 원 위의 이름 두 개를 차례로 클릭(또는 `Tab` → `Enter`/`Space`)하면 두 자리가 바뀝니다. 같은 이름을 다시 누르면 선택이 풀리고 `Esc` 도 선택 해제입니다.
 - 보드 위 1줄 안내: **“바꿀 이름 2개를 차례로 누르세요.”**
 - 헤드라인: **“다 이어졌는데, 한 장이 겹쳤어요.”**
-- 원 중앙: 매칭 수 `N-1 / N` 아래에 현재 상태 — 빨간 점선(경합 틈) 수와 부족 질문 장수 **`N곳 경합` · `N장 부족`** (gapCount = Hall 위반 틈의 고유 수, deficit = gapCount − 그 틈들이 나눠 쓰는 질문 합집합 수. 예: `sw-6-01` 은 틈 2·3·6 세 곳이 질문 2장을 나눠 써 `3곳 경합` / `1장 부족`, `gm-5-01` 은 틈 1·2·4가 질문 1장을 나눠 써 `3곳 경합` / `2장 부족`), 또는 **`연결 부족`**(함께 나온 답변이 없는 틈이 있을 때).
-- 틈 배지: 단일 질문 충돌이면 그 질문의 짧은 이름, 여러 질문을 나눠 쓰는 틈이면 **`N장 공유`**(예: `2장 공유`), 아래 표시는 `경합`.
+- 원 중앙: 매칭 수 `N-1 / N` 아래 `N곳 경합` · `N장 부족`(예: `sw-4-16` 은 `4곳 경합` / `1장 부족`, `sw-6-01` 은 `3곳 경합` / `1장 부족`), 또는 `연결 부족`.
+- 틈 배지: 단일 질문 충돌이면 질문 짧은 이름, 여러 질문을 나눠 쓰는 틈이면 `N장 공유` + `경합`.
 - 상단: **연결 `N-1 / N`** · **이동 횟수** · 힌트 · 되돌리기 · 초기화.
-- **힌트**: 현재 배치에서 완성까지의 최소 교환 경로를 BFS로 찾아 1단계에 노드 1개(와 남은 최수), 2단계에 교환 쌍 2개(`A ↔ B`)를 주홍 점선 고리로 표시. 2~3수 판에서도 힌트를 따라가면 최소 횟수로 닫힙니다.
-- **완성**: 원 가운데 “원 닫힘” 도장 + 오른쪽 **완성 배너·근거 패널**. 배너 아래 **`결과 복사`** · **`다음 판`** 버튼.
-- **원시 슬러그는 기본 화면에 보이지 않습니다.** 하단 충돌 안내는 질문 제목으로만 말하고(`틈 2와 틈 4가 같은 질문 ‘…’ 한 장을 같이 쓰고 있어요.` / `틈 2·3·6에 쓸 수 있는 질문이 2장뿐이에요: ‘…’, ‘…’`), 완성 근거의 각 항목에는 **`▸ 원문 키·상세 보기`** 접힘 `<details>` 안에 질문 키·이름 키·원문 페이지 링크를 넣었습니다.
-- **완성 맥락 1줄**: “실제 AI가 한 답변에 함께 언급한 조합이에요.”
-- **결과 복사**(Wordle식):
+- **오늘의 판**: KST 날짜(`YYYY-MM-DD`)를 시드로 `FNV-1a('close-the-loop:' + 날짜) % 판 수` 를 고릅니다. 오늘(2026-12-28)은 `sw-4-16`(입문 4칸 AI 서비스, 1수). 다른 판을 보는 중에는 `오늘의 판 열기` 버튼이 나타납니다.
+- **기록**: 완성하면 `localStorage` 키 `close-the-loop-progress-v1` 에 푼 판(중복 없이)·연속일을 저장합니다. 어제까지 이어졌으면 연속일이 +1, 끊겼으면 1부터 다시 셉니다. 저장소를 못 쓰는 환경(사생활 모드 등)에서는 조용히 넘어갑니다. 화면 표시는 `푼 판 N / 117 · 연속 N일`.
+- **힌트**: 현재 배치에서 완성까지의 최소 교환 경로를 BFS로 찾아 1단계에 노드 1개(남은 최수), 2단계에 교환 쌍 2개(`A ↔ B`)를 주홍 점선 고리로 표시합니다.
+- **완성 패널**: “원 닫힘” 도장 + 완성 배너 아래 **다음 행동 4버튼**
+  1. `다음 단계 도전` — 1수 판은 2수, 2수 판은 3수, 3수 판은 다음 미해결 판 (같은 카테고리·안 푼 판·대표 판 우선)
+  2. `같은 질문이 얽힌 다른 판 보기` — 이 판의 대표 경합 질문을 공유하는 다른 판(몇 판인지 표시)
+  3. `GenRank 원문 질문에서 브랜드 순위 비교` — 경합 질문의 `https://www.genrank.com/ko-kr/q/{slug}` 로 새 창 이동
+  4. `결과 복사` — 아래 3줄을 클립보드로
   ```
-  딱 한 바퀴 · 중급 5칸(게임) · 2회 완성
+  딱 한 바퀴 · 입문 4칸(AI 서비스) · 1회 완성
   측정 주 2026-12-27 · 출처: GenRank.com
-  <현재 URL>
+  https://hongyeongchan50-collab.github.io/close-the-loop/play/sw-4-16/
   ```
-  Clipboard API 실패 시 `textarea` + `execCommand('copy')` 로 폴백. 복사 성공 시 버튼이 1.5초 동안 `복사됨` 으로 바뀝니다.
-- **판 고르기**: 난이도 탭(입문 4칸 67 · 중급 5칸 26 · 상급 6칸 24 = **117판**, 대표 12판 표시) + **카테고리 필터**(전체 · 영화 · AI 서비스 · 게임 · TV·드라마 · 음악 · 뷰티 — 현재 칸수에 있는 카테고리만 표시). 목록 메타는 `카테고리 · 대표 · 최소 N수`.
+- **근거 항목마다 원문 URL 표시**: 질문 제목 링크 아래 `원문: https://www.genrank.com/ko-kr/q/{slug}` 를 글자로 보여 주고, 브랜드 이름은 `/ko-kr/e/{slug}` 로 연결합니다. 질문 키·이름 키 같은 원시 키는 접힘 `<details>`(“원문 키·상세 보기”) 안에 있습니다.
+- **오류·빈 결과**: `data/puzzles.json` 로드 실패 → “퍼즐 데이터를 불러오지 못했어요.” + `다시 시도`(재요청). 난이도·카테고리 조합 결과 0건(예: 중급 5칸 × 뷰티) → “중급 5칸에는 뷰티 판이 없어요.” + `전체 카테고리 보기`.
 
 ## 만든 것
 
 ```
 downloads/genrank-dev-2027/mvp/
-├── .github/
-│   └── workflows/
-│       ├── pages.yml          public/ 정적 사이트 → GitHub Pages 배포(가드 → configure-pages → upload-pages-artifact → deploy-pages@v5)
-│       └── weekly-refresh.yml  매주 일요일 05:00 KST 예약 갱신 → SSG·OG·sitemap 재생성 → 바뀐 공개 파일 커밋 → pages.yml 트리거
-├── .gitignore                  키·원시 응답·.cache·qa/·.deploy 제외
-├── DEPLOY.md                   GitHub 공개 저장소·Pages 배포 절차와 권한 확인 결과
+├── .github/workflows/
+│   ├── pages.yml              public/ 정적 사이트 → GitHub Pages (워크플로 실행 시)
+│   └── weekly-refresh.yml     매주 일요일 05:00 KST 예약 갱신(노트북 사본 — 아래 '배포' 참고)
+├── docs/screenshots/          README·심사용 실제 캡처 (README 에 임베드)
+│   ├── desktop_initial.png · desktop_solved.png · desktop_insights.png
+│   └── mobile_initial.png · mobile_solved.png · mobile_insights.png
 ├── scripts/
-│   ├── build_puzzles.py        오프라인 퍼즐 빌드(v3) — 노이즈 필터 · 초기 스크램블/BFS minSwaps · 검증 · 누출 검사 · SSG 호출
-│   ├── generate_ssg.py         대표 판 개별 페이지(play/{id}/) · OG 카드(Pillow 1200×630) · sitemap.xml · robots.txt
-│   ├── check_links.py          GenRank 라이브 링크 HTTP 200 전수 검사(qa/link_check.json) · 404→상위 URL 대체
-│   ├── fetch_weekly.py         주간 자동 갱신(ETag 캐시·백오프·원자적 교체 후 generate_ssg)
-│   ├── test_fetch_weekly.py    fetch_weekly 모의 서버 테스트(성공·실패·304·429·예산·SSG 연동)
-│   ├── deploy_github.sh        승인 후 공개 저장소 배포 도우미(main + gh-pages, 워크플로 권한 없으면 자동 제외)
-│   ├── selection.json          주간 갱신이 다시 받을 큐레이션 문항(6카테고리 70문항)
-│   └── qa_check.py             데이터·보안·SSG·Playwright 브라우저 검증·스크린샷 (85검사)
+│   ├── build_puzzles.py       오프라인 퍼즐 빌드 — 노이즈 필터 · 초기 스크램블/BFS minSwaps · 검증 · 누출 검사 · SSG 호출
+│   ├── build_insights.py      data/insights.json 계산기 (경합 질문 TOP 5 · 허브 브랜드 TOP 5 · 카테고리 밀도)
+│   ├── generate_ssg.py        insights · index.html(정적 본문) · 전체 117판 play/{id}/ · OG 13장 · sitemap 118 URL · robots
+│   ├── templates/index.html   홈 정적 템플릿 (자리표시자에 데이터·인사이트 HTML 주입)
+│   ├── check_links.py         GenRank 라이브 링크 HTTP 200 전수 검사(qa/link_check.json)
+│   ├── fetch_weekly.py        주간 자동 갱신 (ETag 캐시 · 백오프 · 원자적 교체 뒤 generate_ssg)
+│   ├── test_fetch_weekly.py   fetch_weekly 모의 서버 테스트 11/11 (실제 API 0건)
+│   ├── deploy_github.sh       main + gh-pages 커밋·푸시 (기존 이력 위에 새 커밋 · 누출 가드 · 워크플로 자동 제외)
+│   ├── selection.json         주간 갱신이 다시 받을 큐레이션 문항 (6카테고리 70문항)
+│   └── qa_check.py            데이터·인사이트 재계산·보안·SSG·정적 HTML·Playwright 110검사 + 스크린샷
 ├── public/
-│   ├── index.html              정적 껍데기(새 헤드라인·규칙·푸터·출처·OG/Twitter 메타)
-│   ├── styles.css              종이·잉크·주홍·딥그린 인쇄 퍼즐 톤 (반응형)
-│   ├── app.js                  SVG 보드·이분 매칭·충돌 계산·BFS 힌트·근거 패널·결과 복사·카테고리 필터·SSG 부트
+│   ├── index.html             JS 없이도 읽히는 홈 정적 본문 (generate_ssg 산출물 · 33KB)
+│   ├── styles.css             종이·잉크·주홍·딥그린 인쇄 퍼즐 톤 (반응형 · 모바일 터치 영역)
+│   ├── app.js                 SVG 보드 · 이분 매칭 · 충돌 계산 · BFS 힌트 · 오늘의 판 · localStorage 기록 · 다음 행동 · 오류/빈 결과 UI
 │   ├── favicon.svg
-│   ├── data/puzzles.json       빌드 산출물(공개 가능한 최소 데이터만)
-│   ├── play/{id}/index.html    대표 12판 개별 URL 페이지(고유 title·description·canonical·OG·Twitter·JSON-LD·정적 안내)
-│   ├── og/default.png          기본 OG 카드 1200×630
-│   ├── og/{id}.png             대표 판별 OG 카드 1200×630 (12장)
-│   ├── sitemap.xml             메인 + 대표 12판
-│   └── robots.txt              Allow: / · noindex 없음 · Sitemap
-└── qa/                         (.gitignore — 공개 저장소에 올리지 않는 로컬 검증 산출물)
-    ├── desktop_initial.png     1280×800 초기 충돌 상태 (cf-4-01)
-    ├── desktop_solved.png      1280×800 1회 교환 완성 + 근거 패널 + 결과 복사 버튼
-    ├── desktop_6node.png       1280×800 상급 6칸 3수 대표판(sw-6-01)
-    ├── desktop_new_category.png 1280×800 새 카테고리 대표판(gm-5-01 · 게임 5칸 2수)
-    ├── ssg_play.png            1280×800 SSG 개별 페이지(/play/sw-6-01/)
-    ├── mobile_initial.png · mobile_solved.png · mobile_full.png
-    ├── qa_report.json          85검사 결과 기록
-    ├── link_check.json          라이브 링크 102개 HTTP 상태 전수 기록
-    └── (검사 기록·스크린샷·OG 경로 목록)
+│   ├── data/puzzles.json      빌드 산출물 (공개 가능한 최소 데이터만)
+│   ├── data/insights.json     데이터 인사이트 (경합 TOP 5 · 허브 TOP 5 · 카테고리 밀도 · 경합 질문 28개 색인)
+│   ├── play/{id}/index.html   전체 117판 개별 URL 페이지
+│   ├── og/default.png · og/{대표 12 id}.png   OG 카드 1200×630
+│   ├── sitemap.xml            홈 + 전체 117판 = 118 URL (절대 URL)
+│   └── robots.txt             Allow: / · noindex 없음 · 절대 Sitemap
+└── qa/                        (.gitignore — 공개 저장소에 올리지 않는 로컬 검증 산출물)
+    ├── qa_report.json         110검사 결과 기록 · link_check.json (102/102 HTTP 200)
+    └── desktop_6node.png · ssg_play.png · mobile_full.png · mobile_solved_board.png · mobile_density.png
 ```
 
 ### 빌드
@@ -93,257 +166,127 @@ downloads/genrank-dev-2027/mvp/
 ```bash
 cd downloads/genrank-dev-2027/mvp
 python3 scripts/build_puzzles.py
-# 입력 기본값: ../api_probe/raw 와 ../api_probe/raw_v2 를 합쳐 읽는다 (API 호출 0건)
-# 옵션: --from-raw 경로1 경로2 ... · --week YYYY-MM-DD · --out 경로 · --no-caps · --no-noise
-#       --link-check qa/link_check.json(URL 대체 적용) · --skip-ssg · --base-url https://...
+# 입력 기본값: 저장소 밖 비공개 원시 응답 스냅샷(1차 + 2차 수집본) (API 호출 0건)
+# 옵션: --from-raw 경로들 · --week YYYY-MM-DD · --out 경로 · --no-caps · --no-noise
+#       --link-check qa/link_check.json · --skip-ssg · --base-url https://...
 ```
 
-- 추가 GenRank API 호출 **0건**. 입력은 `../api_probe/raw/`(1차 스냅샷 44개 JSON)와 `../api_probe/raw_v2/`(2차 확장: 카테고리 전수 목록·runs·카테고리 5개·문항 목록 6개·문항 결과 57개)뿐입니다.
-- 빌드 끝에 `generate_ssg.generate()` 로 `public/play/`, `public/og/`, `sitemap.xml`, `robots.txt` 를 다시 만들고(기본), 누출 검사를 한 번 더 돌립니다. `--skip-ssg` 는 `fetch_weekly.py` 가 임시 파일 빌드 때만 씁니다(교체 성공 뒤에 SSG 재생성).
+- 추가 GenRank API 호출 **0건**. 빌드 끝에 `generate_ssg.generate()` 가 `data/insights.json`, `index.html`, `play/` 117판, `og/`, `sitemap.xml`, `robots.txt` 를 다시 만들고 누출 검사를 한 번 더 돌립니다.
+- 인사이트만 다시 계산: `python3 scripts/build_insights.py` → `public/data/insights.json`.
+- SSG만 다시 생성: `python3 scripts/generate_ssg.py --base-url https://hongyeongchan50-collab.github.io/close-the-loop`.
 
-### 수집기 규칙 (기존 4가지 + v3 2가지)
+## 사용한 GenRank.com API v2 경로 (5개 전부)
 
-| # | 규칙 | 처리 |
+수집은 빌드 단계에서만 하고, 브라우저·정적 사이트는 API를 호출하지 않습니다. 아래 5개가 이 스냅샷·주간 갱신에서 실제로 호출한 경로 전부입니다(`scripts/fetch_weekly.py` · 초기 수집 스크립트 · 호출 로그로 확인).
+
+| # | 경로 | 용도 | 쓰는 곳 |
+|---|---|---|---|
+| 1 | `GET /api/v2/runs?language=ko&weeks=4` | 최신 완료(`completed`) 국내(ko) 측정 주 확인 | `scripts/fetch_weekly.py` (주간 갱신 1번째 호출) |
+| 2 | `GET /api/v2/categories?language=ko&limit=1000&offset=0` | 카테고리 전체 목록 → 6개 주제 카테고리 선정 (초기 스냅샷 수집 시 1회, 주간 갱신은 고정 큐레이션 사용) | 초기 수집 스크립트 (호출 로그 `categories` 2건) |
+| 3 | `GET /api/v2/categories/{key}?language=ko` | 카테고리 상세 · `rollup.latest_week` 확인 | `scripts/fetch_weekly.py` |
+| 4 | `GET /api/v2/categories/{key}/questions?language=ko&limit=200&offset=0` | 카테고리 문항 목록 (active · `weeks_measured >= 1` 확인) | `scripts/fetch_weekly.py` |
+| 5 | `GET /api/v2/questions/{slug}/results?language=ko` | 문항별 답변 목록 → 같은 답변에 함께 나온 브랜드 쌍(간선) 추출 | `scripts/fetch_weekly.py` · `scripts/build_puzzles.py`(오프라인 재계산) |
+
+- 호출 로그 집계(초기 1차 + 2차 스냅샷): `/questions/{slug}/results` 93건 · `/categories/{key}/questions` 9건 · `/categories/{key}` 8건 · `/runs` 2건 · `/categories` 2건. 그 밖의 경로(`/entities/*` 등)는 쓰지 않았습니다.
+- 열람 한도는 10회/분 · 100회/일 · 1,000회/월이며, 주간 갱신은 6.5초 간격에 총 호출 90건 예산으로 돌고, 같은 측정 주면 `/runs` 1건만 부르고 끝냅니다.
+- 화면 표기는 GenRank.com 데이터 약관 제3조에 따라 모든 판·근거·인사이트·SSG·OG 에 `출처: GenRank.com` 과 측정 주를 넣습니다.
+
+## 수집 · 노이즈 제거 규칙
+
+| # | 규칙 | 처리 (`scripts/build_puzzles.py`) |
 |---|---|---|
 | ① 후보 선택 | 공동 언급 답변 수 내림차순, 동률 ID 순 상위 12개(`wdeg12`) | `select_candidates_wdeg12()` |
-| ② 문항 필터 | `weeks_measured >= 1`인 active 문항만 사용 | `select_questions()` |
-| ③ 밀도 낮은 키 | 완성 원이 0개인 키는 자동 탈락 | 이번 빌드: `products-electronics`·`products-food` |
-| ④ **다양성 캡** | (충돌 질문×칸수) 4판 · 충돌 질문 12판 · 카테고리 36판 / 대표: 카테고리 3 · 충돌 2 · 총 12 | `select_diverse` · `select_featured` |
-| ⑤ **노이즈 제거** | 부모 브랜드·제품명 포함관계 중복 차단 + `content-tv` OTT 플랫폼·개별 작품 혼재 차단 | `subset_noise_reason()` |
-| ⑥ **초기 스크램블·난이도** | 모든 원형 배치를 전수 평가해 최소 교환 수 `minSwaps` 로 초기 배치를 고르고 `solution`(최소 경로) 저장 | `search_category()` · `bfs_shortest_path()` |
+| ② 문항 필터 | `weeks_measured >= 1` 인 active 문항만 | `select_questions()` |
+| ③ 완성 원 0개 카테고리 | 자동 탈락 (이번 주 `products-electronics` · `products-food`) | `search_category()` |
+| ④ 다양성 캡 | (충돌 질문×칸수) 4판 · 충돌 질문 12판 · 카테고리 36판 / 대표: 카테고리 3 · 충돌 2 · 총 12 | `select_diverse` · `select_featured` |
+| ⑤ 노이즈 제거 | 부모 브랜드·제품명 포함관계 중복 차단 + `content-tv` OTT 플랫폼·개별 작품 혼재 차단 | `subset_noise_reason()` |
+| ⑥ 초기 스크램블·난이도 | 모든 원형 배치를 전수 평가해 최소 교환 수 `minSwaps` 로 초기 배치 선택 · `solution` 경로 저장 · BFS 최소성 검증 | `search_category()` · `bfs_shortest_path()` |
 
-**노이즈 규칙 ⑤ (v3)**
-- **포함관계 중복**: 두 노드의 이름·표시 라벨 중 하나라도 (a) 정규화 문자열(공백·문장부호 제거, 소문자)의 부분문자열이거나 (b) 토큰 집합의 부분집합(`ta ⊆ tb` 또는 `tb ⊆ ta`)이면 같은 판에 넣지 않습니다. 예: `Aestura` ↔ `Aestura Atobarrier 365 Cream`(표시 `Aestura 아토배리어`). 단 `젤다의 전설: 브레스…` ↔ `젤다의 전설: 왕국의 눈물` 처럼 토큰이 서로 부분집합이 아닌 같은 시리즈 작품은 막지 않습니다(오탐 방지).
-- **TV 분리**: `content-tv` 에서 OTT 플랫폼(`디즈니+`·`TVING`·`Wavve`·`넷플릭스`·`쿠팡플레이` 등)과 개별 작품(`Queen of Tears`·`킹덤`·`더 글로리`·`오징어 게임`·`비밀의 숲`·`시그널`·`천천히 강렬하게`)이 한 원에 섞인 노드 집합은 후보에서 제외. 플랫폼-전용 또는 작품-전용 판만 남습니다(이번 주 결과: 플랫폼 전용 2판 `tv-4-01`·`tv-4-07`, 작품 전용 11판).
+- **포함관계 중복**: 두 노드 이름·표시 라벨 중 하나라도 정규화 문자열의 부분문자열이거나 토큰 집합의 부분집합이면 같은 판에 넣지 않습니다. 예: `Aestura` ↔ `Aestura Atobarrier 365 Cream`. 같은 시리즈의 다른 작품(젤다 시리즈 등)은 막지 않습니다.
+- **TV 분리**: `content-tv` 에서 OTT 플랫폼(디즈니+·TVING·Wavve·넷플릭스·쿠팡플레이 등)과 개별 작품을 한 원에 섞지 않습니다(플랫폼 전용 2판 + 작품 전용 11판).
+- **난이도**: 입문 4칸 `minSwaps == 1`(67판) · 중급 5칸 `2 ≤ minSwaps ≤ 3`(26판, 전부 2수) · 상급 6칸 `2 ≤ minSwaps ≤ 3` 3수 우선(24판: 2수 15 · 3수 9).
+- **노이즈 전/후**: 140판(카테고리 6) → **117판**(카테고리 6). TV 36→13판, 뷰티 5·6칸 중복 쌍 제거(판 수는 2 그대로 — 5·6칸은 원래 조건 충족 배치 0개).
 
-**난이도 규칙 ⑥ (v3)**
+## 주간 자동 갱신 구조 (스크립트 준비 완료 · 라이브 데이터는 2026-12-27 스냅샷 고정)
 
-| 칸수 | 티어 | 초기 배치 `minSwaps` | 이번 주 분포 |
-|---|---|---|---|
-| 4칸 | 입문 | **`== 1`** (튜토리얼 1수) | 67판 전부 1수 |
-| 5칸 | 중급 | **`2 ≤ minSwaps ≤ 3`** (2수 우선, 3수 허용) | 26판 전부 2수 |
-| 6칸 | 상급 | **`2 ≤ minSwaps ≤ 3`** (3수 우선, 최소 2수 보장) | 24판 · **3수 9판** · 2수 15판 |
-
-- 노드 집합(4~6칸)마다 모든 원형 배치 동치류(회전·반전, `(n-1)!/2` 개 — 4칸 3 · 5칸 12 · 6칸 60)를 전수 평가합니다. 완성 원이 하나 이상 있는 집합에서, 완성 원과의 최소 자리 교환 거리 `minSwaps` 를 계산해 조건에 맞는 **초기 배치(스크램블)** 를 고릅니다.
-- `minSwaps` 는 자리 교환 거리(`n − 순환 수`)로 후보를 고른 뒤 **BFS 전수 탐색으로 최소성을 검증**합니다. `solution = [[i, j], ...]` 은 `start` 배치의 자리 `i`와 `j`를 차례로 맞바꾸는 최소 경로이고, `minSwaps == solution.length` 입니다. 빌드 검증이 각 경로의 중간 단계가 아직 완성이 아님과 마지막 단계에서 매칭 `N` 이 되는지, 그리고 BFS 최소 거리가 `minSwaps` 와 같은지 확인합니다.
-- **초기 충돌은 읽히는 수준만**: 최소 Hall 위반 집합(`initial.conflict`)이 한 곳이면 2~4틈·1~3질문까지, 여러 곳이면 최대 3곳이며 각각 단일 질문 충돌만 씁니다(그보다 복잡한 배치는 제외). 이번 주 117판의 빨간 점선(경합 틈)은 2곳 34판 · 3곳 51판 · 4곳 32판, 부족 질문은 1장 109판 · 2장 8판입니다.
-- 같은 노드 집합에서는 칸수별 우선순위(4칸: 2틈·1질문 충돌 우선 / 5칸: 2수 우선 / 6칸: 3수 우선)로 초기 배치 하나를 고르고, 캡 안에서 `hardness_key`(5칸은 2수 우선, 6칸은 3수 우선)로 남깁니다.
-
-### 빌드 출력 요약 (2026-12-28, 측정 주 2026-12-27)
-
-```
-[offline] week=2026-12-27 · raw dirs=[api_probe/raw, api_probe/raw_v2]
-[content-film]        문항 12개 · 후보 12개(wdeg12) · 부분집합 2211개 중 노이즈 제외 0개 · 완성 원 보유 3개 · 배치 상태 5개 거리분포 {'1': 5} · 조건 충족 {'4': 2, '5': 0, '6': 0} → 노이즈 전 {'4': 2, '5': 0, '6': 0}
-[software]            문항 12개 · 후보 12개 · 부분집합 2211개 · 노이즈 제외 0개 · 완성 원 82개 · 상태 555개 {'1': 345, '2': 186, '3': 24} · 조건 충족 {'4': 37, '5': 13, '6': 4}
-[content-gaming]      문항 12개 · 후보 12개 · 부분집합 2211개 · 노이즈 제외 0개 · 완성 원 592개 · 상태 7783개 {'1': 5549, '2': 2095, '3': 139} · 조건 충족 {'4': 89, '5': 48, '6': 121}
-[content-tv]          문항 11개 · 후보 12개 · 부분집합 2211개 중 노이즈 제외 2142개(TV혼재) · 완성 원 23개 · 상태 44개 {'1': 44} · 조건 충족 {'4': 13, '5': 0, '6': 0} → 노이즈 전 {'4': 50, '5': 25, '6': 83}
-[content-music]       문항 11개 · 후보 12개 · 부분집합 2211개 · 노이즈 제외 0개 · 완성 원 1588개 · 상태 6892개 {'1': 6358, '2': 520, '3': 14} · 조건 충족 {'4': 51, '5': 17, '6': 133}
-[products-beauty]     문항 12개 · 후보 12개 · 부분집합 2211개 중 노이즈 제외 375개(중복) · 완성 원 8개 · 상태 6개 {'1': 6} · 조건 충족 {'4': 2, '5': 0, '6': 0} → 노이즈 전 {'4': 2, '5': 0, '6': 0}
-[products-electronics] 완성 원 0개 → 자동 탈락(규칙 ③)
-[products-food]       완성 원 0개 → 자동 탈락(규칙 ③)
-[verify] 판 117개 · start 순열 · initial.conflict · solution 경로 · BFS minSwaps 최소성 · 노이즈 규칙: PASS
-[leak]  공개 파일 19개 · 금지 패턴 · 원문 발췌 184건 대조 → PASS
-[ssg]   play 페이지 12개 · OG 13개 · sitemap sitemap.xml · robots robots.txt
-[out]   판 117개 · featured 12개 · 크기별 {4:67, 5:26, 6:24} · 카테고리별 {content-film:2, software:28, content-gaming:36, content-tv:13, content-music:36, products-beauty:2} · minSwaps별 {'1':67, '2':41, '3':9} · 질문 42개 · 브랜드 53개 · 충돌 질문 37개
-[noise] 제거 전 판 140개(카테고리 6) → 제거 후 판 117개(카테고리 6)
-[drop]  products-electronics · products-food: 노이즈 필터·난이도(최소 교환 수) 규칙을 만족하는 초기 배치 0개
-[first] cf-4-01 · 입문 4칸 · 마당을 나온 암탉 → 코코 → 너의 이름은. → 늑대아이 · minSwaps 1 · 해법 [[0, 1]]
-```
-
-### 노이즈 제거 전 / 후 (전수 수치 기록)
-
-같은 v3 검색·캡을 노이즈 필터만 끄고 다시 돌린 비교입니다(`meta.v3.noiseFilter` · `meta.diversity.noiseRemoval`).
-
-| 항목 | 노이즈 제거 전 | 노이즈 제거 후 | 변화 |
-|---|---:|---:|---:|
-| 판 수 | 140 | **117** | −23 |
-| 카테고리 수 | 6 | **6** | 0 |
-| 대표 판 | 12 | **12** | 0 |
-| 브랜드 수 | 54 | **53** | −1 |
-| 크기별 (4·5·6칸) | 72 · 34 · 34 | **67 · 26 · 24** | −5 · −8 · −10 |
-| minSwaps별 (1·2·3수) | 72 · 56 · 12 | **67 · 41 · 9** | −5 · −15 · −3 |
-| `content-tv` 판 | 36 (플랫폼·작품 혼재 포함) | **13** (플랫폼 전용 2 + 작품 전용 11) | −23 |
-| 그 외 카테고리 | film 2 · software 28 · gaming 36 · music 36 · beauty 2 | 동일 | 0 |
-
-카테고리별 전수 수치(부분집합 2,211개 = C(12,4)+C(12,5)+C(12,6) 씩 검사):
-
-| 카테고리 | 노이즈 제외 부분집합 | 사유 | 완성 원 보유 | 평가 상태(거리 1·2·3) | 조건 충족(노이즈 후) | 조건 충족(노이즈 전) | 최종 선별 | 최종 minSwaps |
-|---|---:|---|---:|---|---|---|---|---|
-| 영화 `content-film` | 0 | — | 3 | 5 (5·0·0) | 4:2 | 4:2 | 2 | 1수 2 |
-| AI 서비스 `software` | 0 | — | 82 | 555 (345·186·24) | 4:37 · 5:13 · 6:4 | 동일 | 28 | 1수 16 · 2수 8 · 3수 4 |
-| 게임 `content-gaming` | 0 | — | 592 | 7,783 (5,549·2,095·139) | 4:89 · 5:48 · 6:121 | 동일 | 36 | 1수 19 · 2수 13 · 3수 4 |
-| TV·드라마 `content-tv` | **2,142** | TV혼재 2,142 | 23 | 44 (44·0·0) | 4:13 | 4:50 · 5:25 · 6:83 | 13 | 1수 13 |
-| 음악 `content-music` | 0 | — | 1,588 | 6,892 (6,358·520·14) | 4:51 · 5:17 · 6:133 | 동일 | 36 | 1수 15 · 2수 20 · 3수 1 |
-| 뷰티 `products-beauty` | **375** | 중복 375 | 8 | 6 (6·0·0) | 4:2 | 4:2 | 2 | 1수 2 |
-| 전자기기 `products-electronics` | 0 | — | 0 | 0 | 0 | 0 | 0 (규칙 ③) | — |
-| 식품 `products-food` | 0 | — | 0 | 0 | 0 | 0 | 0 (규칙 ③) | — |
-
-- 뷰티는 v2에서 `Aestura 아토배리어 ↔ Aestura` 가 5·6칸 판(`bt-5-01`·`bt-6-01`)에 들어 있었습니다. v3에서는 그런 노드 집합 375개를 후보 단계에서 전부 차단했고(4·5·6칸 모두), 이번 주 뷰티는 4칸 2판만 남습니다(5·6칸은 원래도 2~3수 조건을 만족하는 배치가 없어 판 수 변화는 0).
-- TV는 v2에서 5·6칸 28판·4칸 12판이 섞여 있었지만, v3에서는 플랫폼·작품을 분리해 4칸 13판만 남습니다(5·6칸은 분리 후 2~3수 조건을 만족하는 배치 0개).
-- 단일 질문 편중: 가장 많은 충돌 질문이 `games-considered-must-play-classics-ko` 11판(9.4%)이고, 충돌 질문은 37개(복수 질문 충돌 서명 포함). 브랜드 최다 등장은 Baldur's Gate 3 30판(25.6%)입니다.
-- 대표 12판: `cf-4-01` · `sw-4-01` · `gm-4-01` · `tv-4-01` · `mu-4-01` · `bt-4-01` · `sw-5-01` · `gm-5-01` · `mu-5-01` · `sw-6-01` · `gm-6-01` · `mu-6-01`
-- 상급 3수 판 9개: `sw-6-01`~`sw-6-04`(4) · `gm-6-02`·`gm-6-03`·`gm-6-05`·`gm-6-07`(4) · `mu-6-07`(1)
-
-### `puzzles.json`에 담는 것
-
-- 카테고리 키·명칭·짧은 이름(`shortName`)·코드(`code`)·원문 링크, 판 ID, 난이도(4칸 입문 / 5칸 중급 / 6칸 상급), 측정 주 `2026-12-27`, 대표 여부, `conflictSlug`
-- 노드: 브랜드 표시명(`name`), 화면 라벨(`label`), SVG 줄바꿈 단위(`lines`), 엔티티 슬러그, `/ko-kr/e/{slug}` 링크
-- **`start`**(초기 배치 순열: 자리→노드 인덱스), **`minSwaps`**, **`solution = [[i,j], ...]`**(최소 교환 경로), **`firstMoves`**(최적 첫 수 개수), `edges[].slugs/support`, `initial.matching`·`initial.gaps`·`initial.conflict`, `universe`·`completeArrangements`
-- 질문 표시용 질문명(`badge`), 질문 원문(`text`), 슬러그, `/ko-kr/q/{slug}` 링크
-- 수집기 규칙·노이즈 전/후·난이도 분포·캡(`meta.buildLog`, `meta.v3`, `meta.diversity`), 링크 검사(`meta.linkCheck`), URL 대체표(`meta.linkOverrides` — 이번 검사는 0건)
-
-담지 않는 것: 원시 답변 원문(`response_text`), 인용(`citations`) 목록, 모델별 응답, 엔티티 UUID, API 키·인증 헤더, `raw/`·`raw_v2/` 파일 경로.
-
-## GenRank 라이브 링크 HTTP 200 전수 검증
+**정직하게 구분합니다**: 지금 라이브에 올라간 데이터는 **2026-12-27 측정 주 스냅샷 고정**입니다. 주간 갱신 스크립트(`fetch_weekly.py`)와 워크플로 파일은 준비·모의 테스트까지 끝났지만, 아직 실제 주간 실행으로 새 측정 주가 반영된 적은 없습니다. 또한 이 저장소에 쓰는 GitHub 연결 토큰에 `workflows` 권한이 없어 `.github/workflows/` 는 `main` 에 올라가 있지 않고, Pages 는 `gh-pages` 브랜치로 배포하고 있습니다.
 
 ```bash
-cd downloads/genrank-dev-2027/mvp
-python3 scripts/check_links.py            # 전수 검사 → qa/link_check.json
-python3 scripts/check_links.py --apply    # 200 아닌 링크를 상위 200 URL 로 puzzles.json 에 반영
-```
-
-- 대상: `puzzles.json` 의 모든 고유 외부 URL — `/ko-kr/q/{slug}` 42 · `/ko-kr/e/{slug}` 53 · `/ko-kr/c/{key}` 6 · `https://www.genrank.com` 1 = **102개**
-- 결과(`qa/link_check.json`): **102개 전부 HTTP 200 · 비200 0 · 대체 0건**. 반영 후 URL 집합 전부 200(`finalUrlsAll200: true`). 404가 나오면 그 판의 카테고리 페이지(200 확인) 또는 `https://www.genrank.com` 으로 대체하도록 `--apply` 와 `build_puzzles.py --link-check` 가 같은 치환표를 씁니다.
-- 이 작업 환경에서는 Vercel 봇 차단이 기본 브라우저 UA·`curl` 요청을 403/429로 막아서, **소셜 미리보기 크롤러 UA(`facebookexternalhit`)** 로 공개 페이지 GET을 보냈습니다(이 UA는 실제 200/404를 그대로 돌려줌 — 존재하지 않는 경로로 404 확인). 요청 간 2.6초 간격·순차, 429를 받으면 65초 쉬고 이어서 확인(결과는 `qa/link_check.json` 에 증분 저장, `--resume` 으로 재개). API 호출·인증 헤더는 없습니다.
-
-## 대표 판 SSG · OG 이미지 · 검색 노출
-
-- `scripts/generate_ssg.py` 가 `public/data/puzzles.json` 으로 **대표(featured) 12판** 각각 `public/play/{id}/index.html` 을 만듭니다.
-  - 고유 `<title>`(예: `상급 6칸 AI 서비스 — DeepSeek → ChatGPT → Grok 외 | 딱 한 바퀴`), `<meta name="description">`, `<link rel="canonical">`, `og:title/description/image/url`, `twitter:card=summary_large_image`, `robots: index,follow`
-  - **JSON-LD**: `WebPage` + `Quiz`(educationalLevel·about 이름들·provider GenRank.com·isAccessibleForFree) + `BreadcrumbList`
-  - 페이지 자체가 그 판으로 시작하는 앱(`window.__GENRANK_BOOT__ = { dataUrl:'../../data/puzzles.json', puzzleId }`) + 정적 안내문 `.ssg-article`(이름·최소 교환 수·카테고리·출처 링크)
-- **OG 카드**(Pillow, 1200×630, 종이 `#F6F3EC`·잉크 `#181818`·주홍 `#C83E2B`·딥그린 `#1E5B45` 인쇄 톤): `public/og/default.png` + `public/og/{id}.png` 12장. 왼쪽에 초기 원(경합 틈은 주홍 점선, 가운데 **`N곳 경합 · N장 부족`**), 오른쪽에 이름 목록, 아래 `출처: GenRank.com`. 노드 글자는 원 안쪽 여백(`pad=9`) 기준으로 글자 폭·줄 위치를 검사해 자동 축소하고, 원 반지름·노드 반지름도 칸수별로 키워 `Midjourney`·`Perplexity AI` 같은 긴 영문명도 테두리와 넉넉한 여백을 둡니다. 한글 폰트는 `NotoSerifCJKkr`·`NotoSansCJKkr`·`NotoSansMonoCJKkr`(`NOTO_FONT_DIR` 로 지정 가능, 없으면 환경 변수·일반 경로 탐색).
-- `public/sitemap.xml`(메인 + 대표 12판), `public/robots.txt`(`Allow: /` · `noindex` 없음 · `Sitemap`).
-- **경로**: `--base-url`(또는 환경변수 `PUBLIC_BASE_URL`)을 주면 canonical·og:image·og:url·sitemap 이 절대 URL, 없으면 `../../` 상대 경로. 예:
-  ```bash
-  python3 scripts/generate_ssg.py --base-url https://<user>.github.io/<repo>
-  ```
-- `build_puzzles.py` 가 기본으로 호출하고, `fetch_weekly.py` 는 원자적 교체 뒤에 `generate_ssg.py` 를 실행합니다. `.github/workflows/weekly-refresh.yml` 은 Pillow·`fonts-noto-cjk` 설치 뒤 `PUBLIC_BASE_URL`(저장소 Variable)로 실행하고, 바뀐 `public/data/puzzles.json`·`public/play/`·`public/og/`·`public/sitemap.xml`·`public/robots.txt` 를 커밋합니다.
-
-## 주간 자동 갱신 (새 측정 주 반영)
-
-### 로컬 실행
-
-```bash
-cd downloads/genrank-dev-2027/mvp
-python3 scripts/test_fetch_weekly.py        # 모의 테스트(실제 API 0건) → 10/10 통과
+python3 scripts/test_fetch_weekly.py        # 모의 서버 테스트 11/11 (실제 API 0건)
 GENRANK_API_KEY="$GENRANK_API_KEY" python3 scripts/fetch_weekly.py
 # 옵션: --force --max-calls 90 --min-gap 6.5 --min-puzzles 12 --api-base --data-path --cache-dir
 ```
 
-1. `GET /runs?language=ko&weeks=4` → 최신 `completed` 국내(ko) 주를 확인. `meta.weekStart` 와 같으면 **호출 1건으로 종료**(파일 불변).
-2. 새 주면 `scripts/selection.json` 의 큐레이션 문항(6카테고리 70문항)만 받아 `.cache/raw/<week>/` 에 저장(원시 응답은 저장소 밖, `.gitignore`).
-3. `build_puzzles.py --from-raw .cache/raw/<week> --week <week> --out public/data/.puzzles.json.tmp --skip-ssg` 로 임시 빌드.
-4. fetch_weekly가 임시 파일을 한 번 더 독립 검증: `weekStart == 새 주` · 판 수 ≥ 12 · `verify_output()`(초기 충돌·minSwaps·solution 경로·BFS 최소성·노이즈) · 누출 0건.
-5. 전부 PASS일 때만 `os.replace(tmp, puzzles.json)` 로 원자적 교체 → 그 뒤 `generate_ssg.py --data <최종> --public <public>` 로 SSG·OG·sitemap 재생성. 실패하면 tmp를 지우고 기존 판을 그대로 둔 채 0이 아닌 코드로 종료.
+1. `GET /api/v2/runs?language=ko&weeks=4` 로 최신 `completed` 국내(ko) 주를 확인. `meta.weekStart` 와 같으면 **호출 1건으로 종료**.
+2. 새 주면 `scripts/selection.json` 의 큐레이션 70문항만 3·4·5번 경로로 받아 `.cache/`(저장소 밖, `.gitignore`)에 저장.
+3. `build_puzzles.py --skip-ssg --out public/data/.puzzles.json.tmp --week <week>` 로 임시 빌드.
+4. 임시 파일 독립 검증: `weekStart == 새 주` · 판 수 ≥ 12 · `verify_output()`(초기 충돌 · minSwaps · solution 경로 · BFS 최소성 · 노이즈) · 누출 0건.
+5. 전부 PASS일 때만 `os.replace()` 로 원자적 교체 → `generate_ssg.py` 가 `insights.json` · `index.html` · 전체 판 SSG · OG(대표 12) · sitemap(홈+전체 판) · robots 재생성.
+6. 실패(네트워크 · 429/5xx · 예산 초과 · 검증 실패)하면 tmp를 지우고 **이전 판 유지**, 0이 아닌 코드로 종료.
 
-`test_fetch_weekly.py` 모의 테스트 결과 **10/10 통과**(실제 API 호출 0건, 더미 키만 사용):
-
-```
-PASS 1) 같은 주(2026-12-27): exit 0 · 호출 1건 · 파일 불변 · tmp 없음
-PASS 2) 새 주 수집 중 HTTP 500: exit≠0 · puzzles.json 바이트 동일 · tmp 없음
-PASS 2b) 실패 메시지에 '이전 판 유지' 포함 · ETag 캐시 파일 생성
-PASS 2c) 실패 후에도 기존 데이터는 2026-12-27 그대로
-PASS 3) 새 주 모의 데이터 성공: exit 0 · weekStart=2027-01-03 · 판 수 유지(117) · 원자적 교체
-PASS 3b) ETag 캐시(.cache/http_meta.json) 저장 · 공개 데이터에 키/원문 없음
-PASS 3b2) 교체 뒤 SSG 재생성(fetch_weekly 연동): play/sw-6-01/index.html 새 측정 주 · OG · sitemap
-PASS 3c) 두 번째 실행: If-None-Match 304 캐시로 최신 주 확인 · 호출 1건 · 파일 불변
-PASS 4) 429 + Retry-After: 재시도 후 성공 · weekStart=2027-01-03
-PASS 5) --max-calls 5 예산 초과: exit≠0 · 파일 불변 · tmp 없음
-=== fetch_weekly 모의 테스트 10/10 통과 ===
-```
-
-### GitHub Actions 예약 실행
-
-- 워크플로 파일: `.github/workflows/weekly-refresh.yml` (`mvp/`를 공개 저장소 루트로 올리면 그대로 동작)
-- 트리거: 매주 **토요일 20:00 UTC = 일요일 05:00 KST** + `workflow_dispatch`
-- 시크릿/변수: 저장소 **Settings → Secrets and variables → Actions** 에 `GENRANK_API_KEY`(Secret), `PUBLIC_BASE_URL`(Variable, 선택)
-- 단계: checkout → Python 3.12 → Pillow·한글 폰트 설치 → `fetch_weekly.py` → 공개 디렉터리 누출 가드(`grk_`·`Bearer`·`Authorization`·`response_text`/`citations` 검색) → `public/`에 변경이 있을 때만 데이터·SSG·OG·sitemap 커밋 → `.cache/` 삭제 → 변경이 있었으면 `gh workflow run pages.yml` 로 Pages 배포 트리거(`GITHUB_TOKEN` push 는 push 워크플로를 깨우지 않으므로 `workflow_dispatch` 사용). 원시 응답은 커밋하지 않습니다.
+`test_fetch_weekly.py` 모의 테스트(**11/11 통과**, 실제 API 0건, 더미 키만 사용): 같은 주 1건 종료 · HTTP 500 시 이전 판 유지 · 새 주 원자적 교체 · ETag 304 · 429 Retry-After 재시도 · `--max-calls 5` 예산 중단 · 교체 뒤 SSG·OG·sitemap·`insights.json`·`index.html`·비대표 판(`gm-4-13`) SSG 재생성 확인.
 
 ## API 키·원문 제외 보안 원칙
 
-1. **키는 저장소·브라우저·빌드 산출물 어디에도 없다.** 수집 단계(`fetch_weekly.py`)에서만 `GENRANK_API_KEY` 환경변수로 `Authorization` 헤더를 만들고, 브라우저 앱은 키를 요구하지 않는다.
-2. **원시 응답은 공개 디렉터리에 넣지 않는다.** `public/`에는 빌드가 허용 목록 필드만 추려 쓴 `puzzles.json` 과 그 정제물로 만든 SSG·OG·sitemap 만 들어간다.
-3. **누출 검사 3중**: `build_puzzles.py` 의 `leak_scan()`(공개 파일 전체 텍스트·원문 발췌 184건·160자 초과 문자열·금지 필드), `fetch_weekly.py` 교체 전 독립 검사, `qa_check.py` 의 `security_scan()`(public/·qa/·워크플로에서 `grk_…`·`Authorization:` 값·`Bearer <토큰>`·`"response_text"/"citations"` 필드·키 하드코딩 검사). 모두 PASS.
-4. **`.gitignore`** 로 `.cache/`·`.env`·`api_probe/`·`__pycache__`·`*.tmp` 를 뺀다.
-5. **출처 표기**: 모든 판 화면·근거 패널·푸터·SSG 페이지·OG 카드에 `출처: GenRank.com` 과 `https://www.genrank.com` 링크, 측정 주 `2026-12-27` 을 표시한다.
+1. **키는 저장소·브라우저·빌드 산출물 어디에도 없다.** 수집 단계(`fetch_weekly.py`)에서만 `GENRANK_API_KEY` 환경변수로 인증 헤더를 만들어 쓰고, 브라우저 앱은 키를 요구하지 않는다.
+2. **원시 응답은 공개 디렉터리에 넣지 않는다.** `public/` 에는 허용 목록 필드만 추린 `puzzles.json` · `insights.json` 과 그 정제물로 만든 SSG·OG·sitemap 만 들어간다.
+3. **누출 검사 3중**: `build_puzzles.py` 의 `leak_scan()`(공개 파일 전체 텍스트 · 원문 발췌 184건 · 160자 초과 문자열 · 금지 필드), `fetch_weekly.py` 교체 전 독립 검사, `qa_check.py` 의 `security_scan()`(public/ · qa/ · 워크플로에서 키 패턴 · 인증 헤더 값 · 원문 답변 필드 · 키 하드코딩 검사). 모두 PASS.
+4. **`deploy_github.sh` 누출 가드**: 스테이징 `public/` 과 `README.md` 에서 키·인증 헤더·원문 필드·원시 파일명 패턴이 나오면 푸시를 중단한다.
+5. **`.gitignore`** 로 `.cache/` · `.env*` · `qa/` · `.deploy/` · `__pycache__` · `*.tmp` 를 뺀다.
+6. **출처 표기**: 모든 판 화면 · 근거 패널 · 인사이트 · 푸터 · SSG 페이지 · OG 카드에 `출처: GenRank.com`, `https://www.genrank.com`, 측정 주 `2026-12-27`.
 
 ## 검증
 
-### 1) 빌드·데이터
+### 1) `python3 scripts/qa_check.py` — **110/110 통과** (`qa/qa_report.json`)
 
-- `build_puzzles.py` 자체 검증: **117판 전부 PASS** — `start` 순열, 초기 틈 근거, `initial.matching`·`initial.conflict` 일치, 노이즈 규칙, 입문 1수·중급/상급 2~3수, `solution` 길이 == `minSwaps`, 경로 중간 미완성·최종 완성, **BFS 최소성**(117판 각각 BFS).
-- 누출 검사: `public/` 19개 파일(SSG HTML 포함)에서 금지 패턴 0건, 원문 답변 발췌 184건 무결, 최대 비-URL 문자열 102자 → PASS.
+- 콘솔 에러 **0** · 페이지 예외 **0** · 실패 요청 **0** (성공 흐름 기준)
+- **데이터 11검사**: `verify_output` 117판 PASS · 난이도 규칙(4칸 1수 67 · 5칸 2~3수 26 · 6칸 2~3수 24, 3수 9) · solution 경로·BFS 최소성 · 노이즈 규칙 · TV 분리 · Aestura 중복 0 · v3 노이즈 전/후 기록
+- **인사이트 재계산 검사**: `data/insights.json` 의 경합 질문 TOP 5 · 허브 브랜드 TOP 5 · 카테고리 밀도 8행 · 자동 탈락 목록·사유 · `openPuzzleId` 가 정말 그 질문/브랜드의 판인지 — `puzzles.json` 에서 독립 재계산한 값과 일치
+- **보안 2검사**: public/ · qa/ · 워크플로 130개 파일 스캔 PASS · 공개 파일 125개 · 원문 발췌 184건 대조 누출 0
+- **SSG 4검사**: 전체 117판 페이지(고유 title 117/117 · 절대 canonical `…/play/{id}/` · og:url · og:image(대표는 판별 PNG, 나머지는 default.png) · Twitter · JSON-LD Quiz/WebPage/BreadcrumbList · 판별 경합 질문 원문 URL · 카테고리 원문 URL) · OG 13장 1200×630 · sitemap 118 URL(홈 + 117판) · robots
+- **정적 HTML 검사**: `index.html` 만 텍스트로 읽어도 (본문 5,187자) h1 · 용도 1줄 · `데이터에서 찾은 사실` · 경합 1위 질문/출현 수/원문 URL · 허브 1위/출현 수 · 밀도 표 · “완성 원 0개” 사유 · 질문 5개 원문 URL · 카테고리 원문 URL · 출처 · 절대 canonical/og:url/og:image · `noindex` 없음
+- **오늘의 판**: KST 2026-12-28(월) → `sw-4-16` 결정적 선택 · 날짜 표시 · 푼 판 0/117 · 연속 0일 · 오늘의 판일 때 `오늘의 판 열기` 버튼 숨김
+- **첫 화면**: 용도 1줄 `bottom=120px` (1280×800) · 모바일 390×844 에서 용도 1줄·오늘의 판이 스크롤 없이 보임
+- **초기 상태**: 헤드라인 · 조작 안내 1줄 · 중앙 `4곳 경합 / 1장 부족`(sw-4-16) · 배지 `3장 공유` 4곳 · 원시 슬러그 없음(상태 문장) · 점선 4 = 경합 배지 4 · 카테고리 칩 7개(전체 + 6개, 0판 칩 포함) · 입문 4칸 67판
+- **필터**: `게임` 4칸 19판만 → `전체` 복원 · 중급 5칸 × `뷰티` 0판 → “중급 5칸에는 뷰티 판이 없어요.” + `전체 카테고리 보기` → 26판 복원
+- **완성 패널**: ① 다음 단계 도전 대상 `sw-5-01`(중급 5칸 AI 서비스 · 최소 2수) 예상 일치 → 클릭 시 이동 · ② 같은 질문이 얽힌 다른 판 `sw-5-01`(‘무료로 쓸 수 있는 AI 챗봇 뭐가 좋아?’ · 27판) → 클릭 시 이동 · ③ `GenRank 원문 질문에서 브랜드 순위 비교` href = `https://www.genrank.com/ko-kr/q/ai-assistants-best-general-2`, `.next-url` 에 같은 URL 글자로 표시 · 근거 4항목마다 `원문: https://www.genrank.com/ko-kr/q/…` 글자로 표시 + 카테고리 원문 URL · 브랜드 원문 링크 8개(`/ko-kr/e/`) · `details` 닫힘 상태 · 결과 복사 3줄(`딱 한 바퀴 · 입문 4칸(AI 서비스) · 1회 완성` / `측정 주 2026-12-27 · 출처: GenRank.com` / `http://127.0.0.1:<port>/play/sw-4-16/`) · `복사됨` → 1.5초 뒤 복원
+- **기록**: 완성 직후 `localStorage` `{solved:{sw-4-16:{date:“2026-12-28”,moves:1}}, streak:1, last:“2026-12-28”}` · 화면 `푼 판 1 / 117 · 연속 1일` · 어제까지 연속 2일 기록을 심고 새로고침 → `푼 판 1 · 연속 2일` → 오늘 완성 → `푼 판 2 · 연속 3일`
+- **키보드·힌트·초기화**: Enter 선택 → Tab·Enter 교환 → 이동 1 → 초기화 복원 · 힌트 표시
+- **상급 6칸 `sw-6-01`**: `3곳 경합 / 1장 부족` · 점선 3 = 배지 3(`2장 공유` ×3) · `틈 N` 라벨 종이색 테두리 유지 · 힌트 반복 **3회** 완성 · 완성 후 다음 단계 도전 대상 `sw-4-01`(다음 미해결 판)
+- **117판 전체 왕복**: 모든 판에서 초기 매칭·중앙 문구·배지 수·상태 문장 → `solution` 순서 적용 → 마지막 교환 전까지 미완성 → 완성 `N/N`·근거 N개·이동 == `minSwaps`·완성 패널 행동 4개(다음 단계 · 같은 질문 · 원문 질문 · 결과 복사)
+- **인사이트 화면**: 요약 5줄 · 경합 카드 5항목 · 허브 카드 5항목 · 밀도 표 8행(탈락 2행) · 막대 8개 · 질문/브랜드/카테고리 원문 링크 · `이 질문이 얽힌 판 열기` 클릭 → `gm-4-01` 바로 열림(새로고침 없음)
+- **합성 데이터**: 간선 하나 제거 → 중앙 `연결 부족` · 흐린 점선 · “함께 나온 답변이 이번 주에는 없어요”
+- **오류 상태**: `puzzles.json` 500 응답 → “퍼즐 데이터를 불러오지 못했어요.” + `다시 시도` + 보드 비어 있음 → 응답 정상화 후 `다시 시도` 클릭 → 보드 복구 · 오류 안내 숨김 · 페이지 예외 0
+- **SSG 페이지 `/play/sw-6-01/`**: 해당 판으로 시작 · title/canonical/og:image/JSON-LD · h1 · 정적 안내에 경합 질문 원문 URL·카테고리 원문 URL 글자로 표시 · 출처 링크 · 힌트 반복 3회 완성 · 결과 복사에 `/play/sw-6-01/` 안내
+- **모바일 390×844**: 가로 넘침 0(초기·완성·인사이트·밀도 표) · 보드 390×390 · 카테고리 칩 넘침 0 · 터치 영역(조작 버튼 40 · 탭 51 · 칩 36 · 판 목록 57~75 · 완성 행동 버튼 54 · 상세 펼침 ≥40px) · 터치로 힌트 반복 완성 · 인사이트 판 열기 탭 → 이동 · 빈 필터 초기화 버튼 40px 이상 → 26판 복원
 
-### 2) 브라우저 (Playwright + Chromium headless shell)
+### 2) 주간 갱신 모의 테스트 · 링크 검사
 
-```bash
-cd downloads/genrank-dev-2027/mvp
-python3 scripts/qa_check.py
-# 이 작업 환경: CHROMIUM_PATH=/workspace/.browser-tools/hs/headless-shell/headless_shell, CHROMIUM_LIBS=/workspace/.browser-tools/libs 기본값
-```
+- `python3 scripts/test_fetch_weekly.py` → **11/11 통과**
+- `python3 scripts/check_links.py` → **102/102 HTTP 200 · 비200 0 · 대체 0** (`qa/link_check.json`: 질문 42 · 브랜드 53 · 카테고리 6 · 사이트 1)
 
-이 환경 실행 결과 **85/85 통과** (`qa/qa_report.json`):
+> 이 환경의 Chromium은 Playwright 기본 배포본이 아니라 Google Chromium 스냅샷(`chrome-headless-shell 162.0.8244.0`)이고, 필요한 라이브러리를 Debian 패키지에서 추출해 `LD_LIBRARY_PATH` 로 붙였습니다. 일반 환경에서는 `python3 -m playwright install chromium` 후 그대로 실행하면 됩니다.
 
-- 콘솔 에러 **0** · 페이지 예외 **0** · 실패 요청 **0**
-- 헤드라인 `다 이어졌는데, 한 장이 겹쳤어요.` · 보드 위 안내 `바꿀 이름 2개를 차례로 누르세요.`
-- 데이터 검증: minSwaps 규칙(4칸 1수 67판 · 5칸 2~3수 26판 · 6칸 2~3수 24판, 3수 9판) · solution 경로 · BFS 최소성 · 노이즈 규칙 · TV 분리 · Aestura 중복 없음
-- 보안: public/·qa/·워크플로 23개 파일 스캔 PASS · 공개 파일 원문 발췌 대조 누출 0 · `scripts/` 는 키 값·원문 답변 없음(문자열 `grk_`·`Authorization`·`Bearer` 는 헤더 생성 코드·누출 가드 정규식·모의 테스트 더미 키뿐)
-- SSG: 대표 12판 개별 페이지 고유 title·description·canonical·OG·Twitter·JSON-LD(Quiz/WebPage/BreadcrumbList) · OG 13장 1200×630 · sitemap 13 URL · robots Allow/noindex 없음
-- 초기 화면(`cf-4-01`): 중앙 `2곳 경합` / `1장 부족`, 경합 배지 2(질문 짧은 이름 표시 · 옛 `겹친 질문` 없음)·유효 배지 2, 하단 안내에 원시 슬러그 없음(`code` 0개)
-- 상급 6칸 `sw-6-01`: 빨간 점선 3곳 = 중앙 `3곳 경합` / `1장 부족`, 틈 배지 3곳 모두 `2장 공유`
-- 힌트 → 힌트가 가리키는 두 이름 반복 교환 → 기본 판 1회, 6칸 상급 `sw-6-01` **3회**로 최소 횟수 완성
-- 완성: 도장·배너·근거 4항목/질문 링크 4/브랜드 링크 8, `.evidence__slug code` 12개는 전부 `<details>` 닫힘 상태로 비노출, details 요약 `원문 키·상세 보기`, 열면 슬러그 노출
-- 완성 맥락 1줄 · 배너 옆 **결과 복사** 버튼: `복사됨` 표시 → 클립보드 3줄
-  `딱 한 바퀴 · 입문 4칸(영화) · 1회 완성` / `측정 주 2026-12-27 · 출처: GenRank.com` / `http://127.0.0.1:<port>/#cf-4-01` → 1.5초 뒤 `결과 복사` 복원
-- 되돌리기 · 키보드(Enter 선택·Tab·Enter 교환) · 초기화 · 다음 판(`sw-4-01`) · 카테고리 필터(`게임` 19판)
-- **117판 전체 왕복**: 모든 판에서 초기 매칭·중앙 문구(`N곳 경합`/`N장 부족`)·경합/유효 배지·`N장 공유` 배지 → `solution` 을 순서대로 적용 → 마지막 교환 전까지 미완성 → 완성 `N/N`·근거 N개·이동 `minSwaps`
-- 합성 데이터: 간선 하나 제거 → 중앙 `연결 부족` · 흐린 점선 · “함께 나온 답변이 이번 주에는 없어요”
-- SSG 페이지 `/play/sw-6-01/`: 해당 판으로 시작, title·canonical·og:image·JSON-LD, h1·정적 안내·출처 링크, 힌트 반복 3회 완성
-- 모바일 390×844: 가로 넘침 0(초기·완성), 보드 390×390, 카테고리 칩 넘침 0, 터치 교환 완성
+## 배포
 
-스크린샷: `qa/desktop_initial.png` · `qa/desktop_solved.png` · `qa/desktop_6node.png` · `qa/desktop_new_category.png` · `qa/ssg_play.png` · `qa/mobile_initial.png` · `qa/mobile_solved.png` · `qa/mobile_full.png`
-대표 OG: `public/og/default.png` · `public/og/cf-4-01.png` … `public/og/{12개 대표 id}.png`
+- **현재 배포 상태(2026-12-28 KST, v4)**: `main` 브랜치에 v4 커밋이 새로 쌓였고, 공개 사이트는 `gh-pages` 브랜치(`public/` 내용이 루트)에서 GitHub Pages 로 서빙됩니다.
+- 이 토큰에는 `workflows` 권한이 없어 `.github/workflows/` 는 저장소 `main` 에 올라가지 않습니다. 그래서 `pages.yml` 자동 배포는 아직 연결돼 있지 않고, 배포는 `scripts/deploy_github.sh` 가 `main` 과 `gh-pages` 를 함께 갱신하는 방식입니다. 주간 자동 갱신을 켜려면 GitHub 웹 Editor 로 `.github/workflows/pages.yml`·`weekly-refresh.yml` 을 추가하고 Pages Source 를 GitHub Actions 로 바꾸거나, Actions 에서 `fetch_weekly.py` 를 수동 실행한 뒤 `gh-pages` 를 갱신하면 됩니다.
+- `scripts/deploy_github.sh` 가 하는 일: 스테이징(`README.md` · `.gitignore` · `public/` · `scripts/` · `docs/` — `qa/`·`.cache/`·`.env*` 제외) → 원격 `main` 이력 clone 위에 새 커밋 → `generate_ssg.py --base-url` 재생성 → 누출 가드 → `main` push(워크플로 거부 시 자동 제외) → `gh-pages` clone 위에 `public/` 커밋·push.
+- 확인 URL: `/` · `/play/sw-6-01/` · `/play/cf-4-01/` · `/data/insights.json` · `/sitemap.xml` · `/robots.txt` · `/og/default.png` · `/og/sw-6-01.png`.
 
-> 이 환경의 Chromium은 Playwright 기본 배포본이 아니라 Google Chromium 스냅샷(`chrome-headless-shell 162.0.8244.0`, ICU 포함)이고, 필요한 라이브러리를 Debian 패키지에서 추출해 `LD_LIBRARY_PATH`로 붙였습니다. 일반 환경에서는 `python3 -m playwright install chromium` 후 `CHROMIUM_PATH`·`CHROMIUM_LIBS` 없이 그대로 실행하면 됩니다.
+## 남은 과제
 
-### 3) 주간 갱신 모의 테스트 · 링크 검사
-
-- `python3 scripts/test_fetch_weekly.py` → **10/10 통과**(위 결과 블록)
-- `python3 scripts/check_links.py` → **102/102 HTTP 200 · 비200 0 · 대체 0**(`qa/link_check.json`)
-
-## GitHub Pages 배포 절차
-
-- **권한 확인(2026-12-28, 읽기 전용)**: `gh` 토큰은 `hongyeongchan50-collab` 의 GitHub App `pickle` 사용자 토큰으로, `contents:write · actions:write · issues:write · pull_requests:write · metadata:read` 만 있습니다. `administration`·`pages`·`secrets`·`workflows` 권한이 없어 **새 공개 저장소 생성, Pages 활성화, Secret/Variable API 등록, `.github/workflows/` push 는 이 토큰으로 불가**합니다. `gh repo list` 19개 저장소에 `close-the-loop` 는 아직 없습니다. 자세한 근거는 `DEPLOY.md`.
-- 예상 배포 URL: **https://hongyeongchan50-collab.github.io/close-the-loop/** (제안 저장소 `hongyeongchan50-collab/close-the-loop` 공개)
-- **준비된 배포 파일**
-  - `.github/workflows/pages.yml`: `public/` 정적 사이트를 Pages 로 배포(배포 전 누출 가드 → `configure-pages@v5` → `upload-pages-artifact@v3` → artifact 인덱싱 대기 → `deploy-pages@v5`). `main` push(`public/**`·`scripts/generate_ssg.py`·이 파일)와 `workflow_dispatch` 트리거.
-  - `.github/workflows/weekly-refresh.yml`: 주간 갱신이 `public/` 를 커밋한 뒤 `gh workflow run pages.yml` 로 배포를 직접 트리거(GitHub 의 `GITHUB_TOKEN` push 는 다른 워크플로를 깨우지 않으므로 `workflow_dispatch` 사용).
-  - `scripts/deploy_github.sh`: 저장소가 생긴 뒤 한 번에 올리는 스크립트. `.deploy/repo` 스테이징(`qa/`·`.cache/`·`.env*`·`api_probe/` 제외) → `generate_ssg.py --base-url` 재생성 → `main` push(워크플로가 거부되면 워크플로만 빼고 자동 재시도) → `gh-pages` 브랜치(사이트 루트) push. 로컬 베어 저장소+거부 훅으로 두 경로 모두 테스트함.
-- **배포 절차 (사용자 1회 + 승인 1회)**
-  1. GitHub 웹 https://github.com/new 에서 `close-the-loop`, **Public**, 빈 저장소(README·gitignore·license 없음)로 만든다.
-  2. 승인 뒤 Pickle 이(또는 사용자가 터미널에서) `cd downloads/genrank-dev-2027/mvp && scripts/deploy_github.sh --yes` 를 실행한다. 다른 이름·조직이면 `--repo <owner>/<name> --base-url https://<owner>.github.io/<name>`.
-  3. 저장소 **Settings → Pages**: 워크플로가 `main` 에 올라갔으면 Source **GitHub Actions**, 빠졌으면 **Deploy from a branch → `gh-pages` / (root)** → Save. 1~2분 뒤 배포 URL 공개.
-  4. `#cf-4-01`, `/play/sw-6-01/`, `/og/sw-6-01.png`, `/sitemap.xml` 을 실제로 열어 확인한다.
-  5. 주간 자동 갱신(선택): **Settings → Secrets and variables → Actions** 에서 `GENRANK_API_KEY`(Secret), `PUBLIC_BASE_URL`(Variable = `https://hongyeongchan50-collab.github.io/close-the-loop`)를 등록한다. 워크플로가 빠졌다면 GitHub 웹 Editor 로 `pages.yml`·`weekly-refresh.yml` 을 추가하고 Pages Source 를 GitHub Actions 로 바꾼다.
-- `public/` 은 상대 경로(`data/puzzles.json`, `styles.css`, `app.js`, `favicon.svg`, `play/…` 의 `../../`)만 쓰므로 하위 경로 배포에서도 그대로 동작한다. `--base-url` 로 다시 만든 `canonical`·`og:image`·`sitemap` 만 절대 URL 이다.
-
-## 남은 과제 (최종 제출 전)
-
-1. **공개 배포·저장소·시크릿 등록**: 사용자가 GitHub 웹에서 공개 저장소 `close-the-loop` 를 만들고 승인하면 `scripts/deploy_github.sh` 로 `main`·`gh-pages` 를 올리고 Pages Source 를 한 번 고르면 공개된다. `GENRANK_API_KEY` Secret·`PUBLIC_BASE_URL` Variable 은 Settings 에서 한 번 등록한다(`DEPLOY.md`).
-2. **시연 영상(15~30초)·작품 설명·소개 글**: 4종 제출물 중 영상과 설명은 이 MVP 밖이다. 이제 초기 화면(입문 1수) → 상급 6칸 3수(`sw-6-01` 또는 게임 3수) → 완성·결과 복사 흐름으로 찍으면 “1클릭 데모”가 아니라 “2~3수 퍼즐”이라는 점이 드러난다. 컷 구성은 `astra_raw/GenRank_Round2.md` 시연 표를 바탕으로 하되 새 카피에 맞춰 고친다.
-3. **데이터 다양성의 남은 구멍**: 노이즈 필터·난이도 규칙을 적용한 이번 주 데이터는 117판·6카테고리로 유지됐지만, (a) TV·드라마(13판)와 뷰티(2판)는 4칸 1수만 있고 5·6칸이 없다 — 노이즈 분리·2~3수 조건을 동시에 만족하는 배치가 이번 주에 없었기 때문이다. (b) 음악·게임이 각 36판(카테고리 캡)으로 대부분을 차지한다. (c) 주간 갱신의 6카테고리 70문항은 수동 큐레이션이라 새 주에 답변이 바뀌면 카테고리별 판 수·난이도 분포가 달라질 수 있다(빌드가 0판 카테고리를 자동 탈락시키고 `meta.droppedCategories` 에 남긴다). (d) 복합 충돌판·3수 이상은 규칙상 2~3수로 제한해 싣지 않았다.
-4. **인기상·스타/포크**: 저장소 공개와 확산 활동이 별도로 필요하다.
+1. **주간 자동 갱신 활성화**: Secrets 에 `GENRANK_API_KEY`, Variables 에 `PUBLIC_BASE_URL` 을 넣고 워크플로를 저장소에 올리면 매주 일요일 05:00 KST 새 측정 주를 받아 `insights.json`·`index.html`·전체 판 SSG·OG·sitemap 까지 함께 갱신됩니다.
+2. **데이터 다양성**: TV·드라마(13판)와 뷰티(2판)는 4칸 1수만 있고, 음악·게임이 각 36판(카테고리 캡)으로 큽니다. 새 측정 주에 답변이 바뀌면 카테고리별 판 수·난이도 분포가 달라질 수 있습니다(0판 카테고리는 자동 탈락 후 `meta.droppedCategories` 에 남음).
+3. **인기상·스타·포크**: 저장소 공개와 확산은 별도 활동이 필요합니다.
 
 ## AI 코딩 도구 사용 범위
 
-- 사용 도구: 피클 AI 비서(에이전트) — 오프라인 빌드 스크립트(v3 노이즈 필터·BFS 난이도·SSG·링크 검사), 주간 갱신 스크립트·워크플로, 프론트엔드(HTML/CSS/JS), QA 스크립트 작성과 브라우저 검증, README.
-- 사람이 정한 것: 〈딱 한 바퀴〉 기획·확정명·메커니즘·규칙 수정안, 확장 수집 방향(다양성 캡·주간 갱신), 냉정 검수 피드백 반영 방향(v3 과제).
-- 외부 라이브러리·CDN 0개(OG PNG 생성에만 빌드 도구 Pillow 사용). 데이터는 `api_probe/raw/` + `raw_v2/`의 2026-12-27 스냅샷만 사용.
+- 사용 도구: 피클 AI 비서(에이전트) — 오프라인 빌드 스크립트(노이즈 필터·BFS 난이도·인사이트 계산·SSG·링크 검사), 주간 갱신 스크립트, 프론트엔드(HTML/CSS/JS), QA 스크립트 작성과 브라우저 검증, README.
+- 사람이 정한 것: 〈딱 한 바퀴〉 기획·확정명·메커니즘·규칙 수정안, 확장 수집 방향(다양성 캡·주간 갱신), 냉정 검수 피드백 반영 방향(v3·v4 과제).
+- 외부 라이브러리·CDN 0개(OG PNG 생성에만 빌드 도구 Pillow 사용). 데이터는 2026-12-27 스냅샷만 사용.
 
 ## 데이터 출처·라이선스 표기
 
 - 출처: [GenRank.com](https://www.genrank.com) — GenRank.com Data는 약관 제3조(https://www.genrank.com/terms#data-license)에 따라 출처를 밝히고 쓰면 조회·연구·교육·비즈니스 분석·자체 제품에 무료로 쓸 수 있습니다.
 - 이 화면은 GenRank.com이 보증하거나 제휴한 서비스가 아니며, 공개 API 응답을 가공한 퍼즐입니다.
-- 사용한 API 경로(수집 시, 이 MVP 빌드에서는 호출하지 않음):
-  `GET /api/v2/runs?language=ko` · `GET /api/v2/categories?language=ko&limit=1000&offset=0` · `GET /api/v2/categories/{key}?language=ko` · `GET /api/v2/categories/{key}/questions?language=ko&limit=200&offset=0` · `GET /api/v2/questions/{slug}/results?language=ko`

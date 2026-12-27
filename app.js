@@ -1,6 +1,8 @@
-/* 〈딱 한 바퀴 / Close the Loop〉 — v3
+/* 〈딱 한 바퀴 / Close the Loop〉 — v4
  * GenRank.com API v2 오프라인 스냅샷에서 미리 정제한 public/data/puzzles.json만 읽는다.
  * 브라우저에서 API를 호출하지 않는다.
+ * v4: 오늘의 판(KST 날짜 결정적 시드) · localStorage 푼 판 수/연속일 · 완성 뒤 다음 행동 3가지 ·
+ *     화면에 GenRank.com 원문 URL 직접 표시 · 데이터 로드 실패/빈 필터 안내 · 결과 복사에 /play/{id}/ 절대 URL.
  * SSG 개별 페이지(/play/{id}/)에서는 window.__GENRANK_BOOT__ = { dataUrl, puzzleId } 로 시작 판을 지정한다.
  */
 (function () {
@@ -13,6 +15,9 @@
   var CX = 320;
   var CY = 320;
   var RING_R = 222;
+  var PROGRESS_KEY = 'close-the-loop-progress-v1';
+  var DAILY_SEED = 'close-the-loop:';
+  var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
   var state = {
     data: null,
@@ -29,7 +34,10 @@
     activeTab: 4,
     activeCategory: 'all',
     justSolved: false,
-    copyTimer: null
+    copyTimer: null,
+    bound: false,
+    progress: { solved: {}, streak: 0, last: null, best: 0 },
+    daily: null
   };
 
   var adjCache = {};
@@ -41,6 +49,139 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
   function f1(x) { return Math.round(x * 10) / 10; }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  /* ---------- KST 날짜 · 오늘의 판(결정적 시드) · localStorage 기록 ---------- */
+
+  function kstDate(ts) {
+    var d = ts === undefined ? new Date() : new Date(ts);
+    // UTC+9 고정(한국은 서머타임 없음) — 어느 시간대 브라우저에서도 같은 KST 날짜
+    var k = new Date(d.getTime() + (9 * 60 + d.getTimezoneOffset()) * 60000);
+    return {
+      key: k.getFullYear() + '-' + pad2(k.getMonth() + 1) + '-' + pad2(k.getDate()),
+      dow: k.getDay()
+    };
+  }
+
+  function fnv1a(str) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h >>> 0;
+  }
+
+  function dailyFor(dateKey, puzzles) {
+    var list = puzzles || state.puzzles;
+    if (!list || !list.length) return null;
+    var idx = fnv1a(DAILY_SEED + dateKey) % list.length;
+    return list[idx];
+  }
+
+  function defaultProgress() {
+    return { solved: {}, streak: 0, last: null, best: 0 };
+  }
+
+  function readProgress() {
+    try {
+      var raw = window.localStorage.getItem(PROGRESS_KEY);
+      if (!raw) return defaultProgress();
+      var p = JSON.parse(raw);
+      if (!p || typeof p !== 'object') return defaultProgress();
+      return {
+        solved: (p.solved && typeof p.solved === 'object') ? p.solved : {},
+        streak: typeof p.streak === 'number' ? p.streak : 0,
+        last: typeof p.last === 'string' ? p.last : null,
+        best: typeof p.best === 'number' ? p.best : 0
+      };
+    } catch (e) {
+      return defaultProgress();  // 사생활 모드·차단 시 조용히 동작
+    }
+  }
+
+  function saveProgress() {
+    try {
+      window.localStorage.setItem(PROGRESS_KEY, JSON.stringify({
+        solved: state.progress.solved,
+        streak: state.progress.streak,
+        last: state.progress.last,
+        best: state.progress.best
+      }));
+    } catch (e) { /* 저장 불가 환경에서는 조용히 넘어간다 */ }
+  }
+
+  function effectiveStreak(prog) {
+    if (!prog || !prog.last) return 0;
+    var today = kstDate().key;
+    var yest = kstDate(Date.now() - 86400000).key;
+    if (prog.last === today || prog.last === yest) return prog.streak || 0;
+    return 0;
+  }
+
+  function recordSolved(p) {
+    var prog = state.progress;
+    var today = kstDate().key;
+    if (!prog.solved[p.id]) {
+      prog.solved[p.id] = { date: today, moves: state.history.length };
+    }
+    if (prog.last !== today) {
+      var yest = kstDate(Date.now() - 86400000).key;
+      prog.streak = (prog.last === yest) ? (prog.streak || 0) + 1 : 1;
+      prog.last = today;
+    }
+    if ((prog.streak || 0) > (prog.best || 0)) prog.best = prog.streak;
+    saveProgress();
+  }
+
+  function renderProgress() {
+    var prog = state.progress || defaultProgress();
+    var d = kstDate();
+    var dateEl = $('#daily-date');
+    if (dateEl) {
+      dateEl.textContent = d.key + ' (' + WEEKDAYS[d.dow] + ')';
+      dateEl.setAttribute('datetime', d.key);
+    }
+    var solvedCount = Object.keys(prog.solved || {}).length;
+    var sc = $('#solved-count'); if (sc) sc.textContent = String(solvedCount);
+    var stc = $('#streak-count'); if (stc) stc.textContent = String(effectiveStreak(prog));
+    var tc = $('#total-count'); if (tc) tc.textContent = String(state.puzzles.length);
+    var btn = $('#btn-daily');
+    if (btn && state.daily && state.current) {
+      var isDaily = state.current.id === state.daily.id;
+      btn.hidden = isDaily;
+      btn.textContent = '오늘의 판 열기';
+    }
+  }
+
+  /* ---------- 절대 URL (/play/{id}/) ---------- */
+
+  function siteRootAbs() {
+    var base = null;
+    var link = document.querySelector('link[rel="canonical"]');
+    var href = link ? (link.getAttribute('href') || '') : '';
+    if (href) {
+      try {
+        var u = new URL(href, location.href);
+        if (u.origin === location.origin) base = u.href;
+      } catch (e) { base = null; }
+    }
+    if (!base) {
+      var path = location.pathname;
+      if (BOOT.puzzleId) path = path.replace(/play\/[^\/]+\/$/, '');
+      if (path.charAt(path.length - 1) !== '/') path = path.replace(/[^\/]*$/, '');
+      base = location.origin + path;
+    }
+    if (BOOT.puzzleId && base.indexOf(location.origin) === 0) {
+      base = base.replace(/play\/[^\/]+\/$/, '');
+    }
+    if (base.charAt(base.length - 1) !== '/') base = base.replace(/[^\/]*$/, '');
+    return base;
+  }
+
+  function puzzleAbsUrl(id) {
+    return siteRootAbs() + 'play/' + encodeURIComponent(id) + '/';
+  }
 
   function adjacency(p) {
     if (adjCache[p.id]) return adjCache[p.id];
@@ -340,7 +481,7 @@
       return html;
     }
     analysis.violators.forEach(function (v) {
-      if (v.slugs.length === 0) return;  // 빈 틈은 아래 '함께 나온 답변 없음' 문장으로 따로 안내
+      if (v.slugs.length === 0) return;
       if (v.gaps.length === 2 && v.slugs.length === 1) {
         var slug = v.slugs[0];
         html += '<p class="status__conflict"><strong>틈 ' + (v.gaps[0] + 1) + '</strong>' + numJosa(v.gaps[0] + 1, '과', '와') +
@@ -363,6 +504,79 @@
     return html;
   }
 
+  /* ---------- 다음 행동 계산 (완성 뒤) ---------- */
+
+  function conflictSlugs(p) {
+    var set = {};
+    ((p.initial && p.initial.conflict) || []).forEach(function (v) {
+      (v.slugs || []).forEach(function (s) { set[s] = true; });
+    });
+    return Object.keys(set);
+  }
+
+  function primaryConflictSlug(p) {
+    var cs = (p.initial && p.initial.conflict) || [];
+    for (var i = 0; i < cs.length; i++) {
+      if (cs[i].slugs && cs[i].slugs.length) return cs[i].slugs[0];
+    }
+    return String(p.conflictSlug || '').split('+')[0];
+  }
+
+  function sharesQuestion(q, slug) {
+    if (conflictSlugs(q).indexOf(slug) !== -1) return true;
+    return (q.edges || []).some(function (e) { return (e.slugs || []).indexOf(slug) !== -1; });
+  }
+
+  function sharedPuzzles(p) {
+    var slug = primaryConflictSlug(p);
+    return state.puzzles.filter(function (q) { return q.id !== p.id && sharesQuestion(q, slug); });
+  }
+
+  function pickSharedTarget(p, shared) {
+    if (!shared || !shared.length) return null;
+    var slug = primaryConflictSlug(p);
+    var solved = (state.progress && state.progress.solved) || {};
+    var best = shared[0], bestScore = -1;
+    shared.forEach(function (q) {
+      var s = 0;
+      if (q.key === p.key) s += 8;
+      if (conflictSlugs(q).indexOf(slug) !== -1) s += 4;
+      if (!solved[q.id]) s += 2;
+      if (q.featured) s += 1;
+      if (s > bestScore) { bestScore = s; best = q; }
+    });
+    return best;
+  }
+
+  function nextStepTarget(p) {
+    var solved = (state.progress && state.progress.solved) || {};
+    var cur = p.minSwaps;
+    function find(pred) {
+      var cands = state.puzzles.filter(function (q) { return q.id !== p.id && pred(q); });
+      if (!cands.length) return null;
+      var best = null, bestScore = -1;
+      cands.forEach(function (q) {
+        var s = 0;
+        if (q.key === p.key) s += 8;          // 같은 카테고리 우선
+        if (!solved[q.id]) s += 4;            // 아직 안 푼 판 우선
+        if (q.featured) s += 2;
+        if (s > bestScore) { bestScore = s; best = q; }
+      });
+      return best;
+    }
+    if (cur < 2) {
+      var t2 = find(function (q) { return q.minSwaps === 2; });
+      if (t2) return { kind: 'step', puzzle: t2 };
+    }
+    if (cur < 3) {
+      var t3 = find(function (q) { return q.minSwaps === 3; });
+      if (t3) return { kind: 'step', puzzle: t3 };
+    }
+    var nx = find(function (q) { return !solved[q.id]; }) || find(function () { return true; });
+    if (nx) return { kind: 'next', puzzle: nx };
+    return null;
+  }
+
   /* ---------- 근거 패널 · 배너 · 결과 복사 ---------- */
 
   function buildShareText() {
@@ -371,7 +585,7 @@
     var moves = state.history.length;
     return '딱 한 바퀴 · ' + p.tier + ' ' + p.size + '칸(' + cat + ') · ' + moves + '회 완성\n' +
       '측정 주 ' + state.data.meta.weekStart + ' · 출처: GenRank.com\n' +
-      location.href;
+      puzzleAbsUrl(p.id);
   }
 
   function legacyCopy(text) {
@@ -398,18 +612,24 @@
     return Promise.resolve(legacyCopy(text));
   }
 
+  function setCopyLabel(btn, label) {
+    var main = btn.querySelector ? btn.querySelector('.action-btn__main') : null;
+    if (main) main.textContent = label;
+    else btn.textContent = label;
+  }
+
   function copyResult(btn) {
     var text = buildShareText();
     copyToClipboard(text).then(function (ok) {
       if (state.copyTimer) clearTimeout(state.copyTimer);
       if (document.body.contains(btn)) {
-        btn.textContent = ok ? '복사됨' : '복사 실패';
+        setCopyLabel(btn, ok ? '복사됨' : '복사 실패');
         btn.classList.toggle('is-copied', !!ok);
       }
       state.copyTimer = setTimeout(function () {
         state.copyTimer = null;
         if (document.body.contains(btn)) {
-          btn.textContent = '결과 복사';
+          setCopyLabel(btn, '결과 복사');
           btn.classList.remove('is-copied');
         }
       }, 1500);
@@ -439,15 +659,55 @@
       return '<li class="evidence__item">' +
         '<p class="evidence__gap"><span class="evidence__no">틈 ' + (g.i + 1) + '</span> ' + aHtml + ' — ' + bHtml + '</p>' +
         '<p class="evidence__q"><a href="' + esc(q.url) + '" target="_blank" rel="noopener">' + esc(q.text) + '</a></p>' +
+        '<p class="evidence__url">원문: <a href="' + esc(q.url) + '" target="_blank" rel="noopener">' + esc(q.url) + '</a></p>' +
         '<details class="evidence__more"><summary>원문 키·상세 보기</summary>' +
           '<p class="evidence__slug">질문 키 <code>' + esc(q.slug) + '</code></p>' +
           '<p class="evidence__slug">이름 키 ' + (a.slug ? '<code>' + esc(a.slug) + '</code>' : '—') + ' · ' +
             (b.slug ? '<code>' + esc(b.slug) + '</code>' : '—') + '</p>' +
           '<p class="evidence__links">질문 원문 페이지: <a href="' + esc(q.url) + '" target="_blank" rel="noopener">' +
-            'genrank.com/ko-kr/q/' + esc(q.slug) + '</a></p>' +
+            esc(q.url) + '</a></p>' +
         '</details>' +
         '</li>';
     }).join('');
+
+    var pSlug = primaryConflictSlug(p);
+    var pq = question(pSlug);
+    var shared = sharedPuzzles(p);
+    var sharedTarget = pickSharedTarget(p, shared);
+    var nextStep = nextStepTarget(p);
+
+    var actions = '<div class="next-actions" role="group" aria-label="완성 뒤 다음 행동">';
+    if (nextStep) {
+      var np = nextStep.puzzle;
+      var sub = np.tier + ' ' + np.size + '칸 ' + categoryShort(np) + ' · 최소 ' + np.minSwaps + '수' +
+        (nextStep.kind === 'next' ? ' · 다음 미해결 판' : '');
+      actions += '<button type="button" class="btn btn--solid action-btn" id="btn-next-step" data-next-id="' + esc(np.id) + '">' +
+        '<span class="action-btn__main">다음 단계 도전</span>' +
+        '<span class="action-btn__sub">' + esc(sub) + '</span>' +
+        '</button>';
+    }
+    if (sharedTarget) {
+      actions += '<button type="button" class="btn action-btn" id="btn-shared-q" data-next-id="' + esc(sharedTarget.id) + '">' +
+        '<span class="action-btn__main">같은 질문이 얽힌 다른 판 보기</span>' +
+        '<span class="action-btn__sub">‘' + esc(pq.text) + '’ · ' + shared.length + '판</span>' +
+        '</button>';
+    } else {
+      actions += '<button type="button" class="btn action-btn" id="btn-shared-q" disabled>' +
+        '<span class="action-btn__main">같은 질문이 얽힌 다른 판 보기</span>' +
+        '<span class="action-btn__sub">이 질문이 얽힌 다른 판은 없어요</span>' +
+        '</button>';
+    }
+    actions += '<a class="btn action-btn" id="link-q-rank" href="' + esc(pq.url) + '" target="_blank" rel="noopener">' +
+      '<span class="action-btn__main">GenRank 원문 질문에서 브랜드 순위 비교</span>' +
+      '<span class="action-btn__sub">' + esc(pq.text) + '</span>' +
+      '</a>';
+    actions += '<button type="button" class="btn action-btn" id="btn-copy">' +
+      '<span class="action-btn__main">결과 복사</span>' +
+      '<span class="action-btn__sub">/play/' + esc(p.id) + '/ 주소 포함</span>' +
+      '</button>';
+    actions += '</div>';
+    actions += '<p class="next-url">GenRank.com 원문 질문: <a href="' + esc(pq.url) + '" target="_blank" rel="noopener">' +
+      esc(pq.url) + '</a></p>';
 
     ev.innerHTML =
       '<div class="banner banner--ev" id="banner" role="status">' +
@@ -455,10 +715,7 @@
         '<p class="banner__title" id="banner-title">원이 닫혔어요.</p>' +
         '<p class="banner__text" id="banner-text">질문 ' + n + '장이 한 번씩 쓰였어요. 틈마다 다른 질문이 꽂혔어요.</p>' +
       '</div>' +
-      '<div class="evidence__actions">' +
-        '<button type="button" class="btn btn--solid" id="btn-copy">결과 복사</button>' +
-        '<button type="button" class="btn" id="btn-next">다음 판</button>' +
-      '</div>' +
+      actions +
       '<div class="panel__head">' +
         '<h2>완성 · 근거</h2>' +
         '<p class="panel__count">측정 주 ' + esc(state.data.meta.weekStart) + '</p>' +
@@ -469,8 +726,10 @@
       '<p class="evidence__note">같은 측정 주(<strong>' + esc(state.data.meta.weekStart) +
         '</strong>)의 단일 AI 답변 안에서 두 이름이 함께 나온 질문만 꽂았습니다.</p>' +
       '<p class="evidence__source">출처: <a href="' + esc(state.data.meta.source.url) + '" target="_blank" rel="noopener">GenRank.com</a>' +
-        ' · <a href="' + esc(p.categoryUrl) + '" target="_blank" rel="noopener">' + esc(p.categoryName) + ' 카테고리</a>' +
-        ' · 측정 주 ' + esc(p.weekStart) + '</p>';
+        ' · <a href="' + esc(p.categoryUrl) + '" target="_blank" rel="noopener">' + esc(p.categoryName) + ' 카테고리 원문</a>' +
+        ' · 측정 주 ' + esc(p.weekStart) + '</p>' +
+      '<p class="evidence__url">카테고리 원문: <a href="' + esc(p.categoryUrl) + '" target="_blank" rel="noopener">' +
+        esc(p.categoryUrl) + '</a></p>';
     ev.hidden = false;
   }
 
@@ -492,8 +751,7 @@
 
   function puzzleTitle(p) {
     var names = startLabels(p);
-    var head = names.slice(0, 3).join(' → ') + (names.length > 3 ? ' 외' : '');
-    return p.tier + ' ' + p.size + '칸 ' + categoryShort(p) + ' — ' + head + ' | 딱 한 바퀴';
+    return p.tier + ' ' + p.size + '칸 ' + categoryShort(p) + ' — ' + names.join(' → ') + ' | 딱 한 바퀴';
   }
 
   function renderPicker() {
@@ -510,26 +768,20 @@
         '<span class="tab__sub">' + t.size + '칸 · ' + t.count + '</span></button>';
     }).join('');
 
-    // 카테고리 필터: 현재 칸수 안에 있는 카테고리만 버튼으로 보여 준다
+    // 카테고리 필터: 전체 카테고리를 판 수와 함께 보여 준다(0판 카테고리는 안내 + 초기화 경로)
     var catOrder = Object.keys(state.data.meta.categories || {});
-    var present = catOrder.filter(function (k) {
-      return sizeList.some(function (p) { return p.key === k; });
-    });
-    if (state.activeCategory !== 'all' && present.indexOf(state.activeCategory) === -1) {
-      state.activeCategory = 'all';
-    }
     var catBar = $('#cat-filter');
     if (catBar) {
       var chips = '<button type="button" class="cat-chip' + (state.activeCategory === 'all' ? ' is-active' : '') +
         '" data-cat="all" aria-pressed="' + (state.activeCategory === 'all' ? 'true' : 'false') + '">' +
         '전체<span class="cat-chip__n">' + sizeList.length + '</span></button>';
-      chips += present.map(function (k) {
+      chips += catOrder.map(function (k) {
         var n = sizeList.filter(function (p) { return p.key === k; }).length;
         var m = categoryMeta(k);
         var on = state.activeCategory === k;
-        return '<button type="button" class="cat-chip' + (on ? ' is-active' : '') + '" data-cat="' + esc(k) +
-          '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc((m && m.shortName) || k) +
-          '<span class="cat-chip__n">' + n + '</span></button>';
+        return '<button type="button" class="cat-chip' + (on ? ' is-active' : '') + (n === 0 ? ' is-empty' : '') +
+          '" data-cat="' + esc(k) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+          esc((m && m.shortName) || k) + '<span class="cat-chip__n">' + n + '</span></button>';
       }).join('');
       catBar.innerHTML = chips;
     }
@@ -541,6 +793,18 @@
       esc((categoryMeta(state.activeCategory) || {}).shortName || state.activeCategory);
     $('#picker-count').textContent = activeTier.name + ' ' + state.activeTab + '칸 · ' + list.length + '판' + filterNote;
 
+    if (!list.length) {
+      var catShort = (categoryMeta(state.activeCategory) || {}).shortName || '이 카테고리';
+      $('#puzzle-list').innerHTML =
+        '<li class="pz-empty" id="empty-filter">' +
+          '<p class="pz-empty__title">' + esc(activeTier.name + ' ' + state.activeTab + '칸에는 ' + catShort + ' 판이 없어요.') + '</p>' +
+          '<p class="pz-empty__text">이번 측정 주에 이 난이도까지 조건을 만족한 판이 없습니다. 다른 난이도 탭이나 전체 카테고리에서 골라 보세요.</p>' +
+          '<button type="button" class="btn" id="btn-clear-filter">전체 카테고리 보기</button>' +
+        '</li>';
+      return;
+    }
+
+    var solved = (state.progress && state.progress.solved) || {};
     $('#puzzle-list').innerHTML = list.map(function (p, idx) {
       var on = state.current && p.id === state.current.id;
       var names = startLabels(p).join(' → ');
@@ -549,7 +813,7 @@
         '<span class="pz__no">' + String(idx + 1).padStart(2, '0') + '</span>' +
         '<span class="pz__body">' +
           '<span class="pz__meta">' + esc(categoryShort(p)) + (p.featured ? ' · 대표' : '') +
-            ' · 최소 ' + p.minSwaps + '수</span>' +
+            ' · 최소 ' + p.minSwaps + '수' + (solved[p.id] ? ' · 완료' : '') + '</span>' +
           '<span class="pz__names">' + esc(names) + '</span>' +
         '</span></button></li>';
     }).join('');
@@ -580,6 +844,7 @@
     catLink.textContent = p.categoryName + ' 카테고리';
 
     document.title = puzzleTitle(p);
+    renderProgress();
   }
 
   function renderAll(focus) {
@@ -655,6 +920,7 @@
     clearHint();
     var after = analyzeArrangement(p, state.ring);
     state.justSolved = after.complete && !prevSolved;
+    if (state.justSolved) recordSolved(p);
     renderAll({ node: state.ring[from] });  // 누른 이름을 따라간다 (그 이름은 from 자리로 이동)
   }
 
@@ -736,9 +1002,50 @@
     loadPuzzle(p, { focus: { id: p.id } });
   }
 
+  function goNext(id) {
+    var p = state.byId[id];
+    if (!p) return;
+    loadPuzzle(p, null);
+    var game = document.querySelector('.game');
+    if (game && game.scrollIntoView) {
+      try { game.scrollIntoView({ block: 'start' }); } catch (e) { /* ignore */ }
+    }
+  }
+
+  /* ---------- 데이터 로드 · 실패 안내 ---------- */
+
+  function hideLoadError() {
+    var box = $('#load-error');
+    if (box) { box.hidden = true; box.innerHTML = ''; }
+  }
+
+  function showLoadError(err) {
+    var box = $('#load-error');
+    if (!box) return;
+    box.innerHTML =
+      '<p class="load-error__title">퍼즐 데이터를 불러오지 못했어요.</p>' +
+      '<p class="load-error__text">잠시 뒤 다시 시도해 주세요. 데이터 파일을 읽지 못해 보드를 열 수 없습니다.' +
+      (err && err.message ? ' <span class="load-error__code">(' + esc(err.message) + ')</span>' : '') + '</p>' +
+      '<button type="button" class="btn btn--solid" id="btn-retry">다시 시도</button>';
+    box.hidden = false;
+    var svg = $('#board'); if (svg) svg.innerHTML = '';
+    var status = $('#status'); if (status) status.innerHTML = '';
+    if (window.console && console.warn) console.warn('[딱 한 바퀴] 데이터 로드 실패:', err && err.message);
+  }
+
+  function loadData() {
+    hideLoadError();
+    fetch(DATA_URL, { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (data) { init(data); })
+      .catch(function (err) { showLoadError(err); });
+  }
+
   /* ---------- 이벤트 연결 ---------- */
 
   function bindEvents() {
+    if (state.bound) return;
+    state.bound = true;
     var board = $('#board');
     board.addEventListener('click', function (e) {
       var g = e.target.closest ? e.target.closest('.node') : null;
@@ -761,6 +1068,11 @@
     $('#btn-undo').addEventListener('click', undo);
     $('#btn-reset').addEventListener('click', reset);
 
+    var dailyBtn = $('#btn-daily');
+    if (dailyBtn) dailyBtn.addEventListener('click', function () {
+      if (state.daily) loadPuzzle(state.daily, null);
+    });
+
     $('#tabs').addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('.tab') : null;
       if (!b) return;
@@ -779,8 +1091,14 @@
     });
 
     $('#puzzle-list').addEventListener('click', function (e) {
-      var b = e.target.closest ? e.target.closest('.pz') : null;
-      if (!b) return;
+      if (!e.target.closest) return;
+      if (e.target.closest('#btn-clear-filter')) {
+        state.activeCategory = 'all';
+        renderAll({ size: state.activeTab });
+        return;
+      }
+      var b = e.target.closest('.pz');
+      if (!b || b.classList.contains('pz-empty')) return;
       selectPuzzle(b.getAttribute('data-id'));
     });
 
@@ -798,7 +1116,8 @@
       if (!e.target.closest) return;
       var copyBtn = e.target.closest('#btn-copy');
       if (copyBtn) { copyResult(copyBtn); return; }
-      if (e.target.closest('#btn-next')) nextPuzzle();
+      var nextBtn = e.target.closest('[data-next-id]');
+      if (nextBtn) { goNext(nextBtn.getAttribute('data-next-id')); return; }
     });
 
     window.addEventListener('hashchange', function () {
@@ -807,28 +1126,44 @@
     });
   }
 
+  // 데이터 로드 성공 여부와 무관하게 먼저 붙는 정적 핸들러: 오류 화면의 '다시 시도' · 인사이트 '판 열기'
+  function bindStaticEvents() {
+    if (state.staticBound) return;
+    state.staticBound = true;
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest) return;
+      if (e.target.closest('#btn-retry')) {
+        hideLoadError();
+        loadData();
+        return;
+      }
+      var a = e.target.closest('[data-open-puzzle]');
+      if (a && state.byId) {
+        var id = a.getAttribute('data-open-puzzle');
+        if (state.byId[id]) {
+          e.preventDefault();
+          goNext(id);
+        }
+      }
+    });
+  }
+
   function init(data) {
     state.data = data;
     state.puzzles = data.puzzles.slice();
+    state.byId = {};
     state.puzzles.forEach(function (p) { state.byId[p.id] = p; });
     state.q = data.questions || {};
+    state.progress = readProgress();
+    state.daily = dailyFor(kstDate().key);
 
     bindEvents();
 
-    var id = decodeURIComponent(location.hash.replace(/^#/, ''));
-    var first = state.byId[id] || (BOOT.puzzleId && state.byId[BOOT.puzzleId]) || state.puzzles[0];
+    var hashId = decodeURIComponent(location.hash.replace(/^#/, ''));
+    var first = state.byId[hashId] || (BOOT.puzzleId && state.byId[BOOT.puzzleId]) || state.daily || state.puzzles[0];
     loadPuzzle(first, null);
   }
 
-  fetch(DATA_URL)
-    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then(init)
-    .catch(function (err) {
-      var s = $('#status');
-      if (s) {
-        s.innerHTML = '<p class="status__conflict">퍼즐 데이터를 불러오지 못했어요. 로컬 서버로 열었는지 확인해 주세요. ' +
-          '<code>python3 -m http.server 8000 -d public</code></p>';
-      }
-      if (window.console) console.error('[딱 한 바퀴] 데이터 로드 실패:', err);
-    });
+  bindStaticEvents();
+  loadData();
 })();

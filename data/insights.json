@@ -1,0 +1,983 @@
+{
+  "version": "4",
+  "title": "딱 한 바퀴 · 데이터에서 찾은 사실",
+  "weekStart": "2026-12-27",
+  "methodologyVersion": "7.3",
+  "source": {
+    "label": "출처: GenRank.com",
+    "url": "https://www.genrank.com"
+  },
+  "generatedFrom": "public/data/puzzles.json",
+  "note": "public/data/puzzles.json 만으로 계산한 값입니다. 추가 GenRank API 호출은 없습니다.",
+  "totals": {
+    "puzzles": 117,
+    "featured": 12,
+    "questions": 42,
+    "conflictQuestions": 28,
+    "brands": 53,
+    "categories": 6,
+    "curatedCategories": 8,
+    "droppedCategories": 2,
+    "bySize": {
+      "4": 67,
+      "5": 26,
+      "6": 24
+    },
+    "byMinSwaps": {
+      "1": 67,
+      "2": 41,
+      "3": 9
+    },
+    "byCategory": {
+      "content-film": 2,
+      "software": 28,
+      "content-gaming": 36,
+      "content-tv": 13,
+      "content-music": 36,
+      "products-beauty": 2
+    },
+    "noiseBefore": {
+      "puzzles": 140,
+      "categories": 6,
+      "featured": 12,
+      "brands": 54,
+      "byCategory": {
+        "content-film": 2,
+        "software": 28,
+        "content-gaming": 36,
+        "content-tv": 36,
+        "content-music": 36,
+        "products-beauty": 2
+      },
+      "bySize": {
+        "4": 72,
+        "5": 34,
+        "6": 34
+      },
+      "byMinSwaps": {
+        "1": 72,
+        "2": 56,
+        "3": 12
+      }
+    },
+    "noiseAfter": {
+      "puzzles": 117,
+      "categories": 6,
+      "featured": 12,
+      "byCategory": {
+        "content-film": 2,
+        "software": 28,
+        "content-gaming": 36,
+        "content-tv": 13,
+        "content-music": 36,
+        "products-beauty": 2
+      },
+      "bySize": {
+        "4": 67,
+        "5": 26,
+        "6": 24
+      },
+      "byMinSwaps": {
+        "1": 67,
+        "2": 41,
+        "3": 9
+      }
+    }
+  },
+  "summary": [
+    "117판 가운데 35판(29.9%)에서 질문 ‘꼭 해봐야 할 명작 게임은?’ 하나가 경합 틈에 걸렸습니다. 가장 많은 판에서 틈을 겹치게 만든 질문입니다.",
+    "가장 많은 원에 등장한 허브 브랜드는 Baldur's Gate 3 — 30판(25.6%)입니다.",
+    "게임·음악·AI 서비스 세 카테고리가 100판(85.5%)을 차지합니다.",
+    "부분집합 대비 판이 될 조건을 충족한 비율이 가장 높은 카테고리는 게임(258/2,211, 11.67%)이고, 가장 낮은 카테고리는 영화(2/2,211, 0.09%)입니다.",
+    "전자기기 및 가젯·식품 및 음료 2개 카테고리는 완성 원이 0개여서 자동 탈락했습니다(규칙 ③)."
+  ],
+  "topConflictQuestions": [
+    {
+      "rank": 1,
+      "slug": "games-considered-must-play-classics-ko",
+      "text": "꼭 해봐야 할 명작 게임은?",
+      "badge": [
+        "꼭 해봐야 할",
+        "명작 게임"
+      ],
+      "count": 35,
+      "puzzleCount": 117,
+      "share": 0.299,
+      "sharePct": 29.9,
+      "url": "https://www.genrank.com/ko-kr/q/games-considered-must-play-classics-ko",
+      "categoryKey": "content-gaming",
+      "puzzleIds": [
+        "gm-4-01",
+        "gm-4-02",
+        "gm-4-03",
+        "gm-4-04",
+        "gm-4-05",
+        "gm-4-06",
+        "gm-4-07",
+        "gm-4-08",
+        "gm-4-09",
+        "gm-4-10",
+        "gm-4-11",
+        "gm-4-12",
+        "gm-4-13",
+        "gm-4-14",
+        "gm-4-15",
+        "gm-4-16",
+        "gm-4-17",
+        "gm-4-18",
+        "gm-4-19",
+        "gm-5-01",
+        "gm-5-02",
+        "gm-5-03",
+        "gm-5-04",
+        "gm-5-05",
+        "gm-5-06",
+        "gm-5-07",
+        "gm-5-08",
+        "gm-5-09",
+        "gm-6-01",
+        "gm-6-02",
+        "gm-6-03",
+        "gm-6-05",
+        "gm-6-06",
+        "gm-6-07",
+        "gm-6-08"
+      ],
+      "openPuzzleId": "gm-4-01"
+    },
+    {
+      "rank": 2,
+      "slug": "ai-best-general",
+      "text": "요즘 많이 쓰는 AI 서비스 순위 알려줘",
+      "badge": [
+        "많이 쓰는",
+        "AI 서비스"
+      ],
+      "count": 28,
+      "puzzleCount": 117,
+      "share": 0.239,
+      "sharePct": 23.9,
+      "url": "https://www.genrank.com/ko-kr/q/ai-best-general",
+      "categoryKey": "software-ai",
+      "puzzleIds": [
+        "sw-4-01",
+        "sw-4-02",
+        "sw-4-03",
+        "sw-4-04",
+        "sw-4-05",
+        "sw-4-06",
+        "sw-4-07",
+        "sw-4-08",
+        "sw-4-09",
+        "sw-4-10",
+        "sw-4-11",
+        "sw-4-12",
+        "sw-4-13",
+        "sw-4-14",
+        "sw-4-15",
+        "sw-4-16",
+        "sw-5-01",
+        "sw-5-02",
+        "sw-5-03",
+        "sw-5-04",
+        "sw-5-05",
+        "sw-5-06",
+        "sw-5-07",
+        "sw-5-08",
+        "sw-6-01",
+        "sw-6-02",
+        "sw-6-03",
+        "sw-6-04"
+      ],
+      "openPuzzleId": "sw-4-01"
+    },
+    {
+      "rank": 3,
+      "slug": "pc-games-all-time-ko",
+      "text": "역대 최고의 PC 게임은?",
+      "badge": [
+        "역대 최고의",
+        "PC 게임"
+      ],
+      "count": 22,
+      "puzzleCount": 117,
+      "share": 0.188,
+      "sharePct": 18.8,
+      "url": "https://www.genrank.com/ko-kr/q/pc-games-all-time-ko",
+      "categoryKey": "content-gaming-pc",
+      "puzzleIds": [
+        "gm-4-01",
+        "gm-4-02",
+        "gm-4-06",
+        "gm-4-07",
+        "gm-4-08",
+        "gm-4-11",
+        "gm-4-12",
+        "gm-4-13",
+        "gm-4-15",
+        "gm-4-16",
+        "gm-4-17",
+        "gm-4-19",
+        "gm-5-02",
+        "gm-5-04",
+        "gm-5-06",
+        "gm-5-08",
+        "gm-5-09",
+        "gm-6-01",
+        "gm-6-03",
+        "gm-6-04",
+        "gm-6-06",
+        "gm-6-08"
+      ],
+      "openPuzzleId": "gm-6-04"
+    },
+    {
+      "rank": 4,
+      "slug": "music-kpop-best-general-4",
+      "text": "라이브 잘하는 아이돌 추천해 줘",
+      "badge": [
+        "라이브 잘하는",
+        "아이돌"
+      ],
+      "count": 21,
+      "puzzleCount": 117,
+      "share": 0.179,
+      "sharePct": 17.9,
+      "url": "https://www.genrank.com/ko-kr/q/music-kpop-best-general-4",
+      "categoryKey": "content-music-kpop",
+      "puzzleIds": [
+        "mu-4-01",
+        "mu-4-02",
+        "mu-4-05",
+        "mu-4-06",
+        "mu-4-08",
+        "mu-4-09",
+        "mu-4-13",
+        "mu-5-01",
+        "mu-5-03",
+        "mu-5-04",
+        "mu-5-06",
+        "mu-5-08",
+        "mu-5-09",
+        "mu-6-03",
+        "mu-6-04",
+        "mu-6-06",
+        "mu-6-07",
+        "mu-6-08",
+        "mu-6-10",
+        "mu-6-11",
+        "mu-6-12"
+      ],
+      "openPuzzleId": "mu-4-08"
+    },
+    {
+      "rank": 5,
+      "slug": "music-best-general-2",
+      "text": "요즘 가장 인기 있는 가수 누구야?",
+      "badge": [
+        "요즘 가장",
+        "인기 가수"
+      ],
+      "count": 18,
+      "puzzleCount": 117,
+      "share": 0.154,
+      "sharePct": 15.4,
+      "url": "https://www.genrank.com/ko-kr/q/music-best-general-2",
+      "categoryKey": "content-music",
+      "puzzleIds": [
+        "mu-4-01",
+        "mu-4-04",
+        "mu-4-05",
+        "mu-4-06",
+        "mu-4-07",
+        "mu-4-12",
+        "mu-4-13",
+        "mu-4-14",
+        "mu-5-02",
+        "mu-5-03",
+        "mu-5-04",
+        "mu-5-05",
+        "mu-5-08",
+        "mu-6-02",
+        "mu-6-03",
+        "mu-6-04",
+        "mu-6-05",
+        "mu-6-10"
+      ],
+      "openPuzzleId": "mu-4-01"
+    }
+  ],
+  "topHubBrands": [
+    {
+      "rank": 1,
+      "label": "Baldur's Gate 3",
+      "name": "Baldur's Gate 3",
+      "slug": "baldur-s-gate-3-2",
+      "count": 30,
+      "puzzleCount": 117,
+      "share": 0.256,
+      "sharePct": 25.6,
+      "url": "https://www.genrank.com/ko-kr/e/baldur-s-gate-3-2",
+      "puzzleIds": [
+        "gm-4-01",
+        "gm-4-02",
+        "gm-4-04",
+        "gm-4-05",
+        "gm-4-06",
+        "gm-4-07",
+        "gm-4-08",
+        "gm-4-10",
+        "gm-4-11",
+        "gm-4-12",
+        "gm-4-13",
+        "gm-4-14",
+        "gm-4-15",
+        "gm-4-16",
+        "gm-4-18",
+        "gm-4-19",
+        "gm-5-01",
+        "gm-5-02",
+        "gm-5-03",
+        "gm-5-04",
+        "gm-5-05",
+        "gm-5-06",
+        "gm-5-07",
+        "gm-5-08",
+        "gm-5-09",
+        "gm-6-01",
+        "gm-6-02",
+        "gm-6-03",
+        "gm-6-06",
+        "gm-6-08"
+      ],
+      "openPuzzleId": "gm-4-01",
+      "categoryKey": "content-gaming"
+    },
+    {
+      "rank": 2,
+      "label": "Big Bang",
+      "name": "Big Bang",
+      "slug": "big-bang",
+      "count": 24,
+      "puzzleCount": 117,
+      "share": 0.205,
+      "sharePct": 20.5,
+      "url": "https://www.genrank.com/ko-kr/e/big-bang",
+      "puzzleIds": [
+        "mu-4-01",
+        "mu-4-04",
+        "mu-4-05",
+        "mu-4-08",
+        "mu-4-12",
+        "mu-4-13",
+        "mu-5-01",
+        "mu-5-02",
+        "mu-5-03",
+        "mu-5-04",
+        "mu-5-05",
+        "mu-5-06",
+        "mu-5-08",
+        "mu-5-09",
+        "mu-6-01",
+        "mu-6-02",
+        "mu-6-03",
+        "mu-6-04",
+        "mu-6-05",
+        "mu-6-06",
+        "mu-6-07",
+        "mu-6-09",
+        "mu-6-10",
+        "mu-6-11"
+      ],
+      "openPuzzleId": "mu-4-01",
+      "categoryKey": "content-music"
+    },
+    {
+      "rank": 3,
+      "label": "아이유",
+      "name": "아이유",
+      "slug": "아이유",
+      "count": 24,
+      "puzzleCount": 117,
+      "share": 0.205,
+      "sharePct": 20.5,
+      "url": "https://www.genrank.com/ko-kr/e/%EC%95%84%EC%9D%B4%EC%9C%A0",
+      "puzzleIds": [
+        "mu-4-01",
+        "mu-4-06",
+        "mu-4-08",
+        "mu-4-09",
+        "mu-4-10",
+        "mu-4-14",
+        "mu-4-15",
+        "mu-5-01",
+        "mu-5-02",
+        "mu-5-03",
+        "mu-5-04",
+        "mu-5-06",
+        "mu-5-07",
+        "mu-5-08",
+        "mu-5-09",
+        "mu-6-01",
+        "mu-6-02",
+        "mu-6-03",
+        "mu-6-04",
+        "mu-6-06",
+        "mu-6-07",
+        "mu-6-09",
+        "mu-6-10",
+        "mu-6-11"
+      ],
+      "openPuzzleId": "mu-4-01",
+      "categoryKey": "content-music"
+    },
+    {
+      "rank": 4,
+      "label": "ChatGPT",
+      "name": "ChatGPT",
+      "slug": "chatgpt-2",
+      "count": 23,
+      "puzzleCount": 117,
+      "share": 0.197,
+      "sharePct": 19.7,
+      "url": "https://www.genrank.com/ko-kr/e/chatgpt-2",
+      "puzzleIds": [
+        "sw-4-01",
+        "sw-4-02",
+        "sw-4-03",
+        "sw-4-04",
+        "sw-4-05",
+        "sw-4-06",
+        "sw-4-07",
+        "sw-4-08",
+        "sw-4-09",
+        "sw-4-11",
+        "sw-4-13",
+        "sw-4-16",
+        "sw-5-01",
+        "sw-5-02",
+        "sw-5-03",
+        "sw-5-04",
+        "sw-5-05",
+        "sw-5-06",
+        "sw-5-07",
+        "sw-6-01",
+        "sw-6-02",
+        "sw-6-03",
+        "sw-6-04"
+      ],
+      "openPuzzleId": "sw-4-01",
+      "categoryKey": "software"
+    },
+    {
+      "rank": 5,
+      "label": "임영웅",
+      "name": "임영웅",
+      "slug": "임영웅",
+      "count": 22,
+      "puzzleCount": 117,
+      "share": 0.188,
+      "sharePct": 18.8,
+      "url": "https://www.genrank.com/ko-kr/e/%EC%9E%84%EC%98%81%EC%9B%85",
+      "puzzleIds": [
+        "mu-4-01",
+        "mu-4-04",
+        "mu-4-07",
+        "mu-4-10",
+        "mu-4-11",
+        "mu-4-12",
+        "mu-4-14",
+        "mu-4-15",
+        "mu-5-02",
+        "mu-5-03",
+        "mu-5-04",
+        "mu-5-05",
+        "mu-5-07",
+        "mu-5-08",
+        "mu-6-01",
+        "mu-6-02",
+        "mu-6-04",
+        "mu-6-05",
+        "mu-6-06",
+        "mu-6-09",
+        "mu-6-10",
+        "mu-6-11"
+      ],
+      "openPuzzleId": "mu-4-01",
+      "categoryKey": "content-music"
+    }
+  ],
+  "categoryDensity": {
+    "basis": "후보 브랜드 부분집합(C(12,4)+C(12,5)+C(12,6)=2,211개)을 전수 검사한 빌드 기록(meta.buildLog)에서 계산. 밀도 = 조건 충족 부분집합 ÷ 검사 부분집합.",
+    "rows": [
+      {
+        "key": "content-film",
+        "name": "영화 및 시네마",
+        "shortName": "영화",
+        "code": "cf",
+        "status": "generated",
+        "puzzles": 2,
+        "featured": 1,
+        "questionsUsed": 12,
+        "candidates": 12,
+        "subsetsTotal": 2211,
+        "subsetsNoiseRejected": 0,
+        "noiseReasons": {
+          "duplicate": 0,
+          "tvMix": 0
+        },
+        "subsetsWithComplete": 3,
+        "statesEvaluated": 5,
+        "allowedBySize": {
+          "4": 2,
+          "5": 0,
+          "6": 0
+        },
+        "allowedTotal": 2,
+        "density": 0.0009,
+        "densityPct": 0.09,
+        "diversityCapApplied": false,
+        "url": "https://www.genrank.com/ko-kr/c/content-film",
+        "reason": null,
+        "densityBarPct": 0.8
+      },
+      {
+        "key": "software",
+        "name": "소프트웨어 및 디지털 제품",
+        "shortName": "AI 서비스",
+        "code": "sw",
+        "status": "generated",
+        "puzzles": 28,
+        "featured": 3,
+        "questionsUsed": 12,
+        "candidates": 12,
+        "subsetsTotal": 2211,
+        "subsetsNoiseRejected": 0,
+        "noiseReasons": {
+          "duplicate": 0,
+          "tvMix": 0
+        },
+        "subsetsWithComplete": 82,
+        "statesEvaluated": 555,
+        "allowedBySize": {
+          "4": 37,
+          "5": 13,
+          "6": 4
+        },
+        "allowedTotal": 54,
+        "density": 0.0244,
+        "densityPct": 2.44,
+        "diversityCapApplied": true,
+        "url": "https://www.genrank.com/ko-kr/c/software",
+        "reason": null,
+        "densityBarPct": 20.9
+      },
+      {
+        "key": "content-gaming",
+        "name": "게임",
+        "shortName": "게임",
+        "code": "gm",
+        "status": "generated",
+        "puzzles": 36,
+        "featured": 3,
+        "questionsUsed": 12,
+        "candidates": 12,
+        "subsetsTotal": 2211,
+        "subsetsNoiseRejected": 0,
+        "noiseReasons": {
+          "duplicate": 0,
+          "tvMix": 0
+        },
+        "subsetsWithComplete": 592,
+        "statesEvaluated": 7783,
+        "allowedBySize": {
+          "4": 89,
+          "5": 48,
+          "6": 121
+        },
+        "allowedTotal": 258,
+        "density": 0.1167,
+        "densityPct": 11.67,
+        "diversityCapApplied": true,
+        "url": "https://www.genrank.com/ko-kr/c/content-gaming",
+        "reason": null,
+        "densityBarPct": 100.0
+      },
+      {
+        "key": "content-tv",
+        "name": "TV 및 스트리밍",
+        "shortName": "TV·드라마",
+        "code": "tv",
+        "status": "generated",
+        "puzzles": 13,
+        "featured": 1,
+        "questionsUsed": 11,
+        "candidates": 12,
+        "subsetsTotal": 2211,
+        "subsetsNoiseRejected": 2142,
+        "noiseReasons": {
+          "duplicate": 0,
+          "tvMix": 2142
+        },
+        "subsetsWithComplete": 23,
+        "statesEvaluated": 44,
+        "allowedBySize": {
+          "4": 13,
+          "5": 0,
+          "6": 0
+        },
+        "allowedTotal": 13,
+        "density": 0.0059,
+        "densityPct": 0.59,
+        "diversityCapApplied": false,
+        "url": "https://www.genrank.com/ko-kr/c/content-tv",
+        "reason": null,
+        "densityBarPct": 5.0
+      },
+      {
+        "key": "content-music",
+        "name": "음악 아티스트",
+        "shortName": "음악",
+        "code": "mu",
+        "status": "generated",
+        "puzzles": 36,
+        "featured": 3,
+        "questionsUsed": 11,
+        "candidates": 12,
+        "subsetsTotal": 2211,
+        "subsetsNoiseRejected": 0,
+        "noiseReasons": {
+          "duplicate": 0,
+          "tvMix": 0
+        },
+        "subsetsWithComplete": 1588,
+        "statesEvaluated": 6892,
+        "allowedBySize": {
+          "4": 51,
+          "5": 17,
+          "6": 133
+        },
+        "allowedTotal": 201,
+        "density": 0.0909,
+        "densityPct": 9.09,
+        "diversityCapApplied": true,
+        "url": "https://www.genrank.com/ko-kr/c/content-music",
+        "reason": null,
+        "densityBarPct": 77.9
+      },
+      {
+        "key": "products-beauty",
+        "name": "뷰티 및 퍼스널케어",
+        "shortName": "뷰티",
+        "code": "bt",
+        "status": "generated",
+        "puzzles": 2,
+        "featured": 1,
+        "questionsUsed": 12,
+        "candidates": 12,
+        "subsetsTotal": 2211,
+        "subsetsNoiseRejected": 375,
+        "noiseReasons": {
+          "duplicate": 375,
+          "tvMix": 0
+        },
+        "subsetsWithComplete": 8,
+        "statesEvaluated": 6,
+        "allowedBySize": {
+          "4": 2,
+          "5": 0,
+          "6": 0
+        },
+        "allowedTotal": 2,
+        "density": 0.0009,
+        "densityPct": 0.09,
+        "diversityCapApplied": false,
+        "url": "https://www.genrank.com/ko-kr/c/products-beauty",
+        "reason": null,
+        "densityBarPct": 0.8
+      },
+      {
+        "key": "products-electronics",
+        "name": "전자기기 및 가젯",
+        "shortName": "전자기기",
+        "code": "pr",
+        "status": "dropped",
+        "puzzles": 0,
+        "featured": 0,
+        "questionsUsed": 11,
+        "candidates": 12,
+        "subsetsTotal": 2211,
+        "subsetsNoiseRejected": 0,
+        "noiseReasons": {
+          "duplicate": 0,
+          "tvMix": 0
+        },
+        "subsetsWithComplete": 0,
+        "statesEvaluated": 0,
+        "allowedBySize": {
+          "4": 0,
+          "5": 0,
+          "6": 0
+        },
+        "allowedTotal": 0,
+        "density": 0.0,
+        "densityPct": 0.0,
+        "diversityCapApplied": false,
+        "url": "https://www.genrank.com/ko-kr/c/products-electronics",
+        "reason": "후보 12개 브랜드의 2,211개 부분집합에서 이웃이 모두 이어지는 완성 원 0개 → 규칙 ③ 자동 탈락",
+        "densityBarPct": 0.0
+      },
+      {
+        "key": "products-food",
+        "name": "식품 및 음료",
+        "shortName": "식품",
+        "code": "pr",
+        "status": "dropped",
+        "puzzles": 0,
+        "featured": 0,
+        "questionsUsed": 11,
+        "candidates": 12,
+        "subsetsTotal": 2211,
+        "subsetsNoiseRejected": 0,
+        "noiseReasons": {
+          "duplicate": 0,
+          "tvMix": 0
+        },
+        "subsetsWithComplete": 0,
+        "statesEvaluated": 0,
+        "allowedBySize": {
+          "4": 0,
+          "5": 0,
+          "6": 0
+        },
+        "allowedTotal": 0,
+        "density": 0.0,
+        "densityPct": 0.0,
+        "diversityCapApplied": false,
+        "url": "https://www.genrank.com/ko-kr/c/products-food",
+        "reason": "후보 12개 브랜드의 2,211개 부분집합에서 이웃이 모두 이어지는 완성 원 0개 → 규칙 ③ 자동 탈락",
+        "densityBarPct": 0.0
+      }
+    ],
+    "generated": 6,
+    "dropped": 2,
+    "droppedReasons": [
+      {
+        "key": "products-electronics",
+        "name": "전자기기 및 가젯",
+        "shortName": "전자기기",
+        "reason": "후보 12개 브랜드의 2,211개 부분집합에서 이웃이 모두 이어지는 완성 원 0개 → 규칙 ③ 자동 탈락",
+        "subsetsTotal": 2211,
+        "candidates": 12,
+        "subsetsWithComplete": 0
+      },
+      {
+        "key": "products-food",
+        "name": "식품 및 음료",
+        "shortName": "식품",
+        "reason": "후보 12개 브랜드의 2,211개 부분집합에서 이웃이 모두 이어지는 완성 원 0개 → 규칙 ③ 자동 탈락",
+        "subsetsTotal": 2211,
+        "candidates": 12,
+        "subsetsWithComplete": 0
+      }
+    ]
+  },
+  "conflictQuestionIndex": [
+    {
+      "slug": "games-considered-must-play-classics-ko",
+      "text": "꼭 해봐야 할 명작 게임은?",
+      "count": 35,
+      "url": "https://www.genrank.com/ko-kr/q/games-considered-must-play-classics-ko",
+      "openPuzzleId": "gm-4-01"
+    },
+    {
+      "slug": "ai-best-general",
+      "text": "요즘 많이 쓰는 AI 서비스 순위 알려줘",
+      "count": 28,
+      "url": "https://www.genrank.com/ko-kr/q/ai-best-general",
+      "openPuzzleId": "sw-4-01"
+    },
+    {
+      "slug": "pc-games-all-time-ko",
+      "text": "역대 최고의 PC 게임은?",
+      "count": 22,
+      "url": "https://www.genrank.com/ko-kr/q/pc-games-all-time-ko",
+      "openPuzzleId": "gm-6-04"
+    },
+    {
+      "slug": "music-kpop-best-general-4",
+      "text": "라이브 잘하는 아이돌 추천해 줘",
+      "count": 21,
+      "url": "https://www.genrank.com/ko-kr/q/music-kpop-best-general-4",
+      "openPuzzleId": "mu-4-08"
+    },
+    {
+      "slug": "music-best-general-2",
+      "text": "요즘 가장 인기 있는 가수 누구야?",
+      "count": 18,
+      "url": "https://www.genrank.com/ko-kr/q/music-best-general-2",
+      "openPuzzleId": "mu-4-01"
+    },
+    {
+      "slug": "popular-k-pop-artists-ko",
+      "text": "가장 인기 있는 케이팝 아티스트는?",
+      "count": 16,
+      "url": "https://www.genrank.com/ko-kr/q/popular-k-pop-artists-ko",
+      "openPuzzleId": "mu-4-11"
+    },
+    {
+      "slug": "ai-assistants-best-general-2",
+      "text": "무료로 쓸 수 있는 AI 챗봇 뭐가 좋아?",
+      "count": 15,
+      "url": "https://www.genrank.com/ko-kr/q/ai-assistants-best-general-2",
+      "openPuzzleId": "sw-4-05"
+    },
+    {
+      "slug": "korean-dramas-all-time-ko",
+      "text": "역대 최고의 한국 드라마는?",
+      "count": 9,
+      "url": "https://www.genrank.com/ko-kr/q/korean-dramas-all-time-ko",
+      "openPuzzleId": "tv-4-05"
+    },
+    {
+      "slug": "ai-assistants-best-general-4",
+      "text": "스마트폰 AI 비서 앱 뭐가 쓸 만해?",
+      "count": 7,
+      "url": "https://www.genrank.com/ko-kr/q/ai-assistants-best-general-4",
+      "openPuzzleId": "sw-5-03"
+    },
+    {
+      "slug": "k-dramas-popular-globally-ko",
+      "text": "글로벌하게 가장 인기 있는 K-드라마는?",
+      "count": 6,
+      "url": "https://www.genrank.com/ko-kr/q/k-dramas-popular-globally-ko",
+      "openPuzzleId": "tv-4-02"
+    },
+    {
+      "slug": "music-kpop-best-general-3",
+      "text": "역대 레전드 아이돌 그룹 누구야?",
+      "count": 6,
+      "url": "https://www.genrank.com/ko-kr/q/music-kpop-best-general-3",
+      "openPuzzleId": "mu-5-06"
+    },
+    {
+      "slug": "tv-kdramas-best-general",
+      "text": "밤새 정주행할 한국 드라마 추천해 줘",
+      "count": 6,
+      "url": "https://www.genrank.com/ko-kr/q/tv-kdramas-best-general",
+      "openPuzzleId": "tv-4-08"
+    },
+    {
+      "slug": "console-games-all-time-ko",
+      "text": "역대 최고의 콘솔 게임은?",
+      "count": 5,
+      "url": "https://www.genrank.com/ko-kr/q/console-games-all-time-ko",
+      "openPuzzleId": "gm-4-02"
+    },
+    {
+      "slug": "gaming-pc-best-general-4",
+      "text": "스토리가 좋은 PC 게임 추천해 줘",
+      "count": 5,
+      "url": "https://www.genrank.com/ko-kr/q/gaming-pc-best-general-4",
+      "openPuzzleId": "gm-4-06"
+    },
+    {
+      "slug": "ai-assistants-best-general",
+      "text": "한국어 잘하는 AI 챗봇 추천해 줘",
+      "count": 3,
+      "url": "https://www.genrank.com/ko-kr/q/ai-assistants-best-general",
+      "openPuzzleId": "sw-4-04"
+    },
+    {
+      "slug": "music-kpop-best-general-5",
+      "text": "인기 많은 케이팝 솔로 가수 누구야?",
+      "count": 3,
+      "url": "https://www.genrank.com/ko-kr/q/music-kpop-best-general-5",
+      "openPuzzleId": "mu-4-10"
+    },
+    {
+      "slug": "ai-art-tools-professional-designers-ko",
+      "text": "전문 디자이너에게 가장 좋은 AI 아트 도구는?",
+      "count": 2,
+      "url": "https://www.genrank.com/ko-kr/q/ai-art-tools-professional-designers-ko",
+      "openPuzzleId": "sw-4-02"
+    },
+    {
+      "slug": "console-games-newcomers-ko",
+      "text": "입문자에게 추천할 콘솔 게임은?",
+      "count": 2,
+      "url": "https://www.genrank.com/ko-kr/q/console-games-newcomers-ko",
+      "openPuzzleId": "gm-4-03"
+    },
+    {
+      "slug": "film-animated-best-general",
+      "text": "어른이 봐도 감동적인 애니메이션 영화 추천해 줘",
+      "count": 2,
+      "url": "https://www.genrank.com/ko-kr/q/film-animated-best-general",
+      "openPuzzleId": "cf-4-01"
+    },
+    {
+      "slug": "k-pop-groups-influential-globally-ko",
+      "text": "글로벌하게 가장 영향력 있는 케이팝 그룹은?",
+      "count": 2,
+      "url": "https://www.genrank.com/ko-kr/q/k-pop-groups-influential-globally-ko",
+      "openPuzzleId": "mu-4-02"
+    },
+    {
+      "slug": "tv-best-general",
+      "text": "요즘 OTT에서 볼 만한 시리즈 추천해 줘",
+      "count": 2,
+      "url": "https://www.genrank.com/ko-kr/q/tv-best-general",
+      "openPuzzleId": "tv-4-01"
+    },
+    {
+      "slug": "tv-kdramas-best-general-3",
+      "text": "몰입감 있는 한국 스릴러 드라마 추천해 줘",
+      "count": 2,
+      "url": "https://www.genrank.com/ko-kr/q/tv-kdramas-best-general-3",
+      "openPuzzleId": "tv-4-04"
+    },
+    {
+      "slug": "tv-kdramas-best-general-5",
+      "text": "요즘 방영 중인 드라마 중에 재밌는 거 뭐야?",
+      "count": 2,
+      "url": "https://www.genrank.com/ko-kr/q/tv-kdramas-best-general-5",
+      "openPuzzleId": "tv-4-01"
+    },
+    {
+      "slug": "gaming-pc-best-general-2",
+      "text": "친구랑 같이 하기 좋은 PC 게임 추천해 줘",
+      "count": 1,
+      "url": "https://www.genrank.com/ko-kr/q/gaming-pc-best-general-2",
+      "openPuzzleId": "gm-4-05"
+    },
+    {
+      "slug": "skincare-products-sensitive-skin-ko",
+      "text": "민감성 피부에 좋은 스킨케어 제품은?",
+      "count": 1,
+      "url": "https://www.genrank.com/ko-kr/q/skincare-products-sensitive-skin-ko",
+      "openPuzzleId": "bt-4-01"
+    },
+    {
+      "slug": "sunscreens-ko",
+      "text": "가장 좋은 선크림은?",
+      "count": 1,
+      "url": "https://www.genrank.com/ko-kr/q/sunscreens-ko",
+      "openPuzzleId": "bt-4-02"
+    },
+    {
+      "slug": "sunscreens-offer-value-money-ko",
+      "text": "가성비 좋은 선크림은?",
+      "count": 1,
+      "url": "https://www.genrank.com/ko-kr/q/sunscreens-offer-value-money-ko",
+      "openPuzzleId": "bt-4-02"
+    },
+    {
+      "slug": "sunscreens-sensitive-skin-ko",
+      "text": "민감성 피부에 좋은 선크림은?",
+      "count": 1,
+      "url": "https://www.genrank.com/ko-kr/q/sunscreens-sensitive-skin-ko",
+      "openPuzzleId": "bt-4-02"
+    }
+  ]
+}

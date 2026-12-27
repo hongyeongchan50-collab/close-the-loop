@@ -1,0 +1,118 @@
+{
+ "note": "주간 갱신이 다시 받을 큐레이션 문항. 2026-12-27 스냅샷에서 카테고리별 한 주제군(slug 묶음)으로 골라 wdeg12 판이 나온 세트만 유지한다. products-electronics·products-food는 완성 원 0개로 자동 탈락해 뺐다.",
+ "curatedFromWeek": "2026-12-27",
+ "categories": [
+  {
+   "key": "content-film",
+   "code": "cf",
+   "shortName": "영화",
+   "slugs": [
+    "animated-films-all-time-ko",
+    "animated-movies-all-ages-ko",
+    "bollywood-films-all-time-ko",
+    "bollywood-films-newcomers-ko",
+    "chinese-films-all-time-ko",
+    "chinese-films-newcomers-ko",
+    "documentaries-ever-made-ko",
+    "european-films-all-time-ko",
+    "european-films-newcomers-ko",
+    "film-animated-best-general",
+    "film-animated-best-general-2",
+    "film-animated-best-general-3"
+   ]
+  },
+  {
+   "key": "software",
+   "code": "sw",
+   "shortName": "AI 서비스",
+   "slugs": [
+    "3d-modeling-animation-tools-ko",
+    "3d-software-game-development-ko",
+    "accounting-software-freelancers-self-employed-ko",
+    "accounting-software-tools-ko",
+    "ad-platforms-deliver-results-small-budget-ko",
+    "ai-art-tools-professional-designers-ko",
+    "ai-assistants-best-general",
+    "ai-assistants-best-general-2",
+    "ai-assistants-best-general-4",
+    "ai-assistants-businesses-ko",
+    "ai-automation-best-general",
+    "ai-best-general"
+   ]
+  },
+  {
+   "key": "content-gaming",
+   "code": "gm",
+   "shortName": "게임",
+   "slugs": [
+    "console-exclusives-must-play-titles-ko",
+    "console-games-all-time-ko",
+    "console-games-newcomers-ko",
+    "gaming-console-best-general",
+    "gaming-console-best-general-2",
+    "pc-games-all-time-ko",
+    "pc-games-newcomers-ko",
+    "gaming-pc-best-general",
+    "gaming-pc-best-general-2",
+    "gaming-pc-best-general-4",
+    "games-considered-must-play-classics-ko",
+    "gaming-best-general"
+   ]
+  },
+  {
+   "key": "content-tv",
+   "code": "tv",
+   "shortName": "TV·드라마",
+   "slugs": [
+    "k-dramas-popular-globally-ko",
+    "korean-dramas-all-time-ko",
+    "tv-kdramas-best-general",
+    "tv-kdramas-best-general-2",
+    "tv-kdramas-best-general-3",
+    "tv-kdramas-best-general-4",
+    "tv-kdramas-best-general-5",
+    "tv-kdramas-best-general-6",
+    "drama-series-all-time-ko",
+    "tv-series-all-time-ko",
+    "tv-best-general"
+   ]
+  },
+  {
+   "key": "content-music",
+   "code": "mu",
+   "shortName": "음악",
+   "slugs": [
+    "music-kpop-best-general",
+    "music-kpop-best-general-2",
+    "music-kpop-best-general-3",
+    "music-kpop-best-general-4",
+    "music-kpop-best-general-5",
+    "music-kpop-best-general-6",
+    "popular-k-pop-artists-ko",
+    "k-pop-groups-influential-globally-ko",
+    "music-best-general",
+    "music-best-general-2",
+    "music-ballad-best-general-2"
+   ]
+  },
+  {
+   "key": "products-beauty",
+   "code": "bt",
+   "shortName": "뷰티",
+   "slugs": [
+    "skincare-products-deliver-results-budget-ko",
+    "skincare-products-sensitive-skin-ko",
+    "sunscreens-ko",
+    "sunscreens-offer-value-money-ko",
+    "sunscreens-sensitive-skin-ko",
+    "beauty-serum-best-general",
+    "beauty-serum-best-general-2",
+    "beauty-serum-best-general-3",
+    "beauty-serum-best-general-4",
+    "beauty-serum-best-general-5",
+    "beauty-moisturizer-best-general",
+    "beauty-derma-best-general"
+   ]
+  }
+ ]
+}

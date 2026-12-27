@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://hongyeongchan50-collab.github.io/close-the-loop/sitemap.xml

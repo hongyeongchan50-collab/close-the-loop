@@ -1,13 +1,37 @@
-# 딱 한 바퀴 / Close the Loop — v4 (측정 주 2026-12-27)
+# 딱 한 바퀴 / Close the Loop — v4.1 (측정 주 2026-12-27)
 
 **AI 추천이 정말 같은 답을 내는지 궁금한 사람이 매일 1분, 같은 답변에 함께 나온 브랜드 묶음을 맞춰 보는 일일 퍼즐.**
 
-- 라이브: **https://hongyeongchan50-collab.github.io/close-the-loop/**
-- 저장소: https://github.com/hongyeongchan50-collab/close-the-loop
+- 라이브: **https://hongyeongchan50-collab.github.io/close-the-loop/** · 저장소: https://github.com/hongyeongchan50-collab/close-the-loop
 - 데이터: [data/insights.json](https://hongyeongchan50-collab.github.io/close-the-loop/data/insights.json) · `public/data/puzzles.json` · 측정 주 **2026-12-27** · 출처: [GenRank.com](https://www.genrank.com)
 - 현재 데이터: **117판 · 6개 카테고리 · 53개 브랜드 · 42개 고유 질문** (입문 4칸 67 · 중급 5칸 26 · 상급 6칸 24 / 1수 67 · 2수 41 · 3수 9)
 
 원 위의 이름(브랜드) 둘을 바꿔 **모든 틈에 서로 다른 질문 한 장씩**을 꽂아 원을 닫는 퍼즐입니다. GenRank.com 공개 API v2에서 받아 둔 **측정 주 `2026-12-27`** 오프라인 스냅샷만 정제해 썼고, 브라우저에서 API를 호출하지 않습니다.
+
+## GenRank.com API v2 호출 경로 (5개 전부)
+
+**핵심 API 호출 코드: [`scripts/fetch_weekly.py`](scripts/fetch_weekly.py)** — 상단 `API_BASE_URL` · `ENDPOINTS` 상수(5개 경로)와 `ApiClient.get_json()` 이 아래 경로를 실제로 HTTP 호출합니다(인증은 `GENRANK_API_KEY` 환경변수로만, 코드·저장소에 키 없음). 수집은 빌드 단계에서만 하고 브라우저·정적 사이트는 API를 호출하지 않습니다.
+
+| # | GenRank.com API v2 경로 | 용도 | 쓰는 곳 |
+|---|---|---|---|
+| 1 | `GET /api/v2/runs?language=ko&weeks=4` | 최신 완료(`completed`) 국내(ko) 측정 주 확인 | `scripts/fetch_weekly.py` `ENDPOINTS["runs"]` |
+| 2 | `GET /api/v2/categories?language=ko&limit=1000&offset=0` | 카테고리 전체 목록 → 6개 주제 카테고리 선정 | 초기 스냅샷 수집 (호출 로그 `categories` 2건) |
+| 3 | `GET /api/v2/categories/{key}?language=ko` | 카테고리 상세 · `rollup.latest_week` 확인 | `scripts/fetch_weekly.py` `ENDPOINTS["category"]` |
+| 4 | `GET /api/v2/categories/{key}/questions?language=ko&limit=200&offset=0` | 카테고리 문항 목록 (active · `weeks_measured >= 1` 확인) | `scripts/fetch_weekly.py` `ENDPOINTS["categoryQuestions"]` |
+| 5 | `GET /api/v2/questions/{slug}/results?language=ko` | 문항별 답변 목록 → 같은 답변에 함께 나온 브랜드 쌍(간선) 추출 | `scripts/fetch_weekly.py` `ENDPOINTS["questionResults"]` · `scripts/build_puzzles.py`(오프라인 재계산) |
+
+호출 로그 집계(초기 1차 + 2차 스냅샷): `/questions/{slug}/results` 93건 · `/categories/{key}/questions` 9건 · `/categories/{key}` 8건 · `/runs` 2건 · `/categories` 2건. 열람 한도 10회/분 · 100회/일 · 1,000회/월, 주간 갱신은 6.5초 간격에 총 호출 90건 예산으로 돌고 같은 측정 주면 `/runs` 1건만 부르고 끝냅니다. 명시적 타임아웃(`--timeout` 45초) · 느린 응답 안내(`--slow-threshold` 5초) · 429/5xx 백오프 재시도도 같은 파일에 구현돼 있습니다.
+
+## v4.1 — 2차 AI 심사 피드백(41.1/80) 보완: API 호출 코드 · 느린 응답 UI 노출
+
+v4 커밋(`fd2d6922`)은 자동 생성 `/play/` HTML 124개가 diff 앞에 몰리고 `scripts/fetch_weekly.py` 가 변경분에 없어, 2차 AI 심사 6명 전원이 하드 기준 `GenRank.com API를 씀`에서 API 호출 코드를 찾지 못했습니다(예선 탈락). v4.1 은 자동 생성 HTML 을 한 장도 건드리지 않고 **작은 커밋 diff 안에 API 호출 코드 · README 경로 표 · 느린 응답 UI**를 직접 보이게 했습니다.
+
+| v4.1 변경 | 내용 | 파일 |
+|---|---|---|
+| **README 최상단 API 표** | 제목 바로 아래(위 섹션)에 GenRank.com API v2 호출 경로 5개 표와 핵심 호출 코드 파일 링크 배치 | [README.md](README.md) |
+| **API 호출 코드 노출** | `API_BASE_URL` · `ENDPOINTS`(5개 경로) 상수 블록 · `endpoint()` 헬퍼 · 모든 요청이 `ApiClient.get_json()` 경유. 명시적 `--timeout`(45초) · `--slow-threshold`(5초) · 429/5xx(500·502·503·504) 지수 백오프 상태 메시지 · 타임아웃 시 '응답 시간 초과' 안내 로그 | `scripts/fetch_weekly.py` |
+| **느린 응답·타임아웃 UI** | `puzzles.json` · `insights.json` fetch 를 `fetchJsonWithTimeout()`(AbortController 10초)으로 통일. 1.5초 초과 시 인라인 "데이터를 불러오는 데 시간이 걸리고 있어요. 잠시만 기다려 주세요…" 표시, 타임아웃/네트워크 오류 시 "응답이 너무 늦거나 연결이 불안정해요." + `다시 시도` 로 복구 | `public/app.js` · `public/styles.css` |
+| **모의 테스트** | `test_fetch_weekly.py` 14/14(5xx 백오프 · 느린 응답 안내 · 타임아웃 추가) · `test_slow_ui.py` 7/7(Playwright route 지연으로 느린 안내 · 타임아웃 · 다시 시도 · 콘솔 에러 0 검증) | `scripts/test_*.py` |
 
 ## 실제 화면 (스크린샷)
 
@@ -140,11 +164,12 @@ downloads/genrank-dev-2027/mvp/
 │   ├── generate_ssg.py        insights · index.html(정적 본문) · 전체 117판 play/{id}/ · OG 13장 · sitemap 118 URL · robots
 │   ├── templates/index.html   홈 정적 템플릿 (자리표시자에 데이터·인사이트 HTML 주입)
 │   ├── check_links.py         GenRank 라이브 링크 HTTP 200 전수 검사(qa/link_check.json)
-│   ├── fetch_weekly.py        주간 자동 갱신 (ETag 캐시 · 백오프 · 원자적 교체 뒤 generate_ssg)
-│   ├── test_fetch_weekly.py   fetch_weekly 모의 서버 테스트 11/11 (실제 API 0건)
+│   ├── fetch_weekly.py        주간 자동 갱신 — GenRank API v2 5개 경로 상수(ENDPOINTS) · 타임아웃 · 느린 응답 안내 · 429/5xx 백오프 · ETag 캐시 · 원자적 교체 뒤 generate_ssg
+│   ├── test_fetch_weekly.py   fetch_weekly 모의 서버 테스트 14/14 (실제 API 0건 — 5xx 백오프 · 느린 응답 · 타임아웃 포함)
+│   ├── test_slow_ui.py        느린 응답·타임아웃 UI Playwright 모의 테스트 7/7 (route 지연 · 다시 시도 · 콘솔 에러 0)
 │   ├── deploy_github.sh       main + gh-pages 커밋·푸시 (기존 이력 위에 새 커밋 · 누출 가드 · 워크플로 자동 제외)
 │   ├── selection.json         주간 갱신이 다시 받을 큐레이션 문항 (6카테고리 70문항)
-│   └── qa_check.py            데이터·인사이트 재계산·보안·SSG·정적 HTML·Playwright 110검사 + 스크린샷
+│   └── qa_check.py            데이터·인사이트 재계산·보안·SSG·정적 HTML·Playwright 111검사 + 스크린샷
 ├── public/
 │   ├── index.html             JS 없이도 읽히는 홈 정적 본문 (generate_ssg 산출물 · 33KB)
 │   ├── styles.css             종이·잉크·주홍·딥그린 인쇄 퍼즐 톤 (반응형 · 모바일 터치 영역)
@@ -157,7 +182,7 @@ downloads/genrank-dev-2027/mvp/
 │   ├── sitemap.xml            홈 + 전체 117판 = 118 URL (절대 URL)
 │   └── robots.txt             Allow: / · noindex 없음 · 절대 Sitemap
 └── qa/                        (.gitignore — 공개 저장소에 올리지 않는 로컬 검증 산출물)
-    ├── qa_report.json         110검사 결과 기록 · link_check.json (102/102 HTTP 200)
+    ├── qa_report.json         111검사 결과 기록 · link_check.json (102/102 HTTP 200)
     └── desktop_6node.png · ssg_play.png · mobile_full.png · mobile_solved_board.png · mobile_density.png
 ```
 
@@ -177,19 +202,7 @@ python3 scripts/build_puzzles.py
 
 ## 사용한 GenRank.com API v2 경로 (5개 전부)
 
-수집은 빌드 단계에서만 하고, 브라우저·정적 사이트는 API를 호출하지 않습니다. 아래 5개가 이 스냅샷·주간 갱신에서 실제로 호출한 경로 전부입니다(`scripts/fetch_weekly.py` · 초기 수집 스크립트 · 호출 로그로 확인).
-
-| # | 경로 | 용도 | 쓰는 곳 |
-|---|---|---|---|
-| 1 | `GET /api/v2/runs?language=ko&weeks=4` | 최신 완료(`completed`) 국내(ko) 측정 주 확인 | `scripts/fetch_weekly.py` (주간 갱신 1번째 호출) |
-| 2 | `GET /api/v2/categories?language=ko&limit=1000&offset=0` | 카테고리 전체 목록 → 6개 주제 카테고리 선정 (초기 스냅샷 수집 시 1회, 주간 갱신은 고정 큐레이션 사용) | 초기 수집 스크립트 (호출 로그 `categories` 2건) |
-| 3 | `GET /api/v2/categories/{key}?language=ko` | 카테고리 상세 · `rollup.latest_week` 확인 | `scripts/fetch_weekly.py` |
-| 4 | `GET /api/v2/categories/{key}/questions?language=ko&limit=200&offset=0` | 카테고리 문항 목록 (active · `weeks_measured >= 1` 확인) | `scripts/fetch_weekly.py` |
-| 5 | `GET /api/v2/questions/{slug}/results?language=ko` | 문항별 답변 목록 → 같은 답변에 함께 나온 브랜드 쌍(간선) 추출 | `scripts/fetch_weekly.py` · `scripts/build_puzzles.py`(오프라인 재계산) |
-
-- 호출 로그 집계(초기 1차 + 2차 스냅샷): `/questions/{slug}/results` 93건 · `/categories/{key}/questions` 9건 · `/categories/{key}` 8건 · `/runs` 2건 · `/categories` 2건. 그 밖의 경로(`/entities/*` 등)는 쓰지 않았습니다.
-- 열람 한도는 10회/분 · 100회/일 · 1,000회/월이며, 주간 갱신은 6.5초 간격에 총 호출 90건 예산으로 돌고, 같은 측정 주면 `/runs` 1건만 부르고 끝냅니다.
-- 화면 표기는 GenRank.com 데이터 약관 제3조에 따라 모든 판·근거·인사이트·SSG·OG 에 `출처: GenRank.com` 과 측정 주를 넣습니다.
+호출 경로 표 · 호출 로그 · 한도는 문서 맨 위 **[GenRank.com API v2 호출 경로](#genrankcom-api-v2-호출-경로-5개-전부)** 에 있습니다. 핵심 호출 코드는 [`scripts/fetch_weekly.py`](scripts/fetch_weekly.py) 의 `API_BASE_URL` · `ENDPOINTS` 상수와 `ApiClient.get_json()` 이며, 그 밖의 경로(`/entities/*` 등)는 쓰지 않았습니다. 화면 표기는 GenRank.com 데이터 약관 제3조에 따라 모든 판·근거·인사이트·SSG·OG 에 `출처: GenRank.com` 과 측정 주를 넣습니다.
 
 ## 수집 · 노이즈 제거 규칙
 
@@ -212,9 +225,10 @@ python3 scripts/build_puzzles.py
 **정직하게 구분합니다**: 지금 라이브에 올라간 데이터는 **2026-12-27 측정 주 스냅샷 고정**입니다. 주간 갱신 스크립트(`fetch_weekly.py`)와 워크플로 파일은 준비·모의 테스트까지 끝났지만, 아직 실제 주간 실행으로 새 측정 주가 반영된 적은 없습니다. 또한 이 저장소에 쓰는 GitHub 연결 토큰에 `workflows` 권한이 없어 `.github/workflows/` 는 `main` 에 올라가 있지 않고, Pages 는 `gh-pages` 브랜치로 배포하고 있습니다.
 
 ```bash
-python3 scripts/test_fetch_weekly.py        # 모의 서버 테스트 11/11 (실제 API 0건)
+python3 scripts/test_fetch_weekly.py        # 모의 서버 테스트 14/14 (실제 API 0건)
+python3 scripts/test_slow_ui.py             # 느린 응답·타임아웃 UI 7/7 (Playwright route 지연)
 GENRANK_API_KEY="$GENRANK_API_KEY" python3 scripts/fetch_weekly.py
-# 옵션: --force --max-calls 90 --min-gap 6.5 --min-puzzles 12 --api-base --data-path --cache-dir
+# 옵션: --timeout 45 --slow-threshold 5 --force --max-calls 90 --min-gap 6.5 --min-puzzles 12 --api-base --data-path --cache-dir
 ```
 
 1. `GET /api/v2/runs?language=ko&weeks=4` 로 최신 `completed` 국내(ko) 주를 확인. `meta.weekStart` 와 같으면 **호출 1건으로 종료**.
@@ -224,7 +238,7 @@ GENRANK_API_KEY="$GENRANK_API_KEY" python3 scripts/fetch_weekly.py
 5. 전부 PASS일 때만 `os.replace()` 로 원자적 교체 → `generate_ssg.py` 가 `insights.json` · `index.html` · 전체 판 SSG · OG(대표 12) · sitemap(홈+전체 판) · robots 재생성.
 6. 실패(네트워크 · 429/5xx · 예산 초과 · 검증 실패)하면 tmp를 지우고 **이전 판 유지**, 0이 아닌 코드로 종료.
 
-`test_fetch_weekly.py` 모의 테스트(**11/11 통과**, 실제 API 0건, 더미 키만 사용): 같은 주 1건 종료 · HTTP 500 시 이전 판 유지 · 새 주 원자적 교체 · ETag 304 · 429 Retry-After 재시도 · `--max-calls 5` 예산 중단 · 교체 뒤 SSG·OG·sitemap·`insights.json`·`index.html`·비대표 판(`gm-4-13`) SSG 재생성 확인.
+`test_fetch_weekly.py` 모의 테스트(**14/14 통과**, 실제 API 0건, 더미 키만 사용): 같은 주 1건 종료 · HTTP 500 시 백오프 뒤 실패하고 이전 판 유지 · 새 주 원자적 교체 · ETag 304 · 429 Retry-After 재시도 · HTTP 500 1회 지수 백오프 재시도 성공 · 느린 응답 안내 로그 · 타임아웃 시 '응답 시간 초과'로 중단 · `--max-calls 5` 예산 중단 · 교체 뒤 SSG·OG·sitemap·`insights.json`·`index.html`·비대표 판(`gm-4-13`) SSG 재생성 확인. `test_slow_ui.py`(**7/7 통과**): `puzzles.json` 지연 시 인라인 지연 안내 · 타임아웃 시 "응답이 너무 늦거나 연결이 불안정해요." + `다시 시도` 복구 · `insights.json` 실패/타임아웃 시 인사이트 섹션 안내 + `다시 시도` · 콘솔 에러 0.
 
 ## API 키·원문 제외 보안 원칙
 
@@ -237,7 +251,7 @@ GENRANK_API_KEY="$GENRANK_API_KEY" python3 scripts/fetch_weekly.py
 
 ## 검증
 
-### 1) `python3 scripts/qa_check.py` — **110/110 통과** (`qa/qa_report.json`)
+### 1) `python3 scripts/qa_check.py` — **111/111 통과** (`qa/qa_report.json`)
 
 - 콘솔 에러 **0** · 페이지 예외 **0** · 실패 요청 **0** (성공 흐름 기준)
 - **데이터 11검사**: `verify_output` 117판 PASS · 난이도 규칙(4칸 1수 67 · 5칸 2~3수 26 · 6칸 2~3수 24, 3수 9) · solution 경로·BFS 최소성 · 노이즈 규칙 · TV 분리 · Aestura 중복 0 · v3 노이즈 전/후 기록

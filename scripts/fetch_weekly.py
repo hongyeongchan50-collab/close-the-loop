@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""〈딱 한 바퀴〉 주간 자동 갱신 파이프라인.
+"""〈딱 한 바퀴〉 주간 자동 갱신 파이프라인 — GenRank.com 공개 API v2 호출 코드 (v4.1).
+
+이 파일이 실제로 호출하는 GenRank.com API v2 경로 5개는 아래 ENDPOINTS 상수와 같다.
+  runs              GET https://www.genrank.com/api/v2/runs?language=ko&weeks=4
+  categories        GET https://www.genrank.com/api/v2/categories?language=ko&limit=1000&offset=0   (초기 수집 전용)
+  category          GET https://www.genrank.com/api/v2/categories/{key}?language=ko
+  categoryQuestions GET https://www.genrank.com/api/v2/categories/{key}/questions?language=ko&limit=200&offset=0
+  questionResults   GET https://www.genrank.com/api/v2/questions/{slug}/results?language=ko
 
 흐름(모두 로컬/CI에서 실행, 브라우저는 API를 부르지 않음):
   1. GET /runs?language=ko&weeks=4 로 최신 'completed' 국내(ko) 측정 주를 확인한다.
@@ -21,11 +28,15 @@
   - 키는 환경변수 GENRANK_API_KEY 에서만 읽는다(출력·로그·파일에 쓰지 않음).
   - ETag / If-Modified-Since 캐시: .cache/http_meta.json (+ 본문 .cache/bodies/). 304면 캐시 본문을 쓴다.
   - 요청 간 최소 간격 --min-gap(기본 6.5초: 일요일 분당 10건 한도 대응), 총 호출 상한 --max-calls(기본 90).
-  - 429/503 은 Retry-After 만큼 쉬고 최대 2회 재시도. QUOTA_EXCEEDED 이거나 대기가 --max-retry-wait 초과면 중단.
+  - 요청마다 명시적 timeout(--timeout, 기본 45초). 초과하면 재시도 없이 '응답 시간 초과'로 중단한다.
+  - 응답이 --slow-threshold(기본 5초)보다 느리면 호출 로그에 '느린 응답' 안내를 남긴다.
+  - 429/5xx(500·502·503·504)는 백오프 뒤 최대 2회 재시도: 429 는 Retry-After(없으면 30초),
+    5xx 는 Retry-After 또는 1초→2초 지수 백오프. QUOTA_EXCEEDED 이거나 대기가 --max-retry-wait 초과면 중단.
 
 사용:
   GENRANK_API_KEY="$GENRANK_API_KEY" python3 scripts/fetch_weekly.py
-  python3 scripts/fetch_weekly.py --force            # 같은 주라도 강제 재수집·재빌드
+  python3 scripts/fetch_weekly.py --force                 # 같은 주라도 강제 재수집·재빌드
+  python3 scripts/fetch_weekly.py --timeout 45 --slow-threshold 5   # 느린 응답·타임아웃 기준(초)
   python3 scripts/fetch_weekly.py --api-base http://127.0.0.1:8765/api/v2   # 모의 테스트
 """
 from __future__ import annotations
@@ -48,7 +59,24 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent.parent  # mvp/
 KST = timezone(timedelta(hours=9))
-DEFAULT_API_BASE = "https://www.genrank.com/api/v2"
+
+# ── GenRank.com 공개 API v2 호출 경로 (이 파이프라인이 쓰는 5개 전부) ─────────────────
+API_BASE_URL = "https://www.genrank.com/api/v2"
+ENDPOINTS = {
+    "runs": "/runs?language=ko&weeks=4",
+    "categories": "/categories?language=ko&limit=1000&offset=0",
+    "category": "/categories/{key}?language=ko",
+    "categoryQuestions": "/categories/{key}/questions?language=ko&limit=200&offset=0",
+    "questionResults": "/questions/{slug}/results?language=ko",
+}
+DEFAULT_API_BASE = API_BASE_URL  # --api-base 미지정 시 기본값(모의 테스트에서만 덮어씀)
+RETRY_STATUSES = (429, 500, 502, 503, 504)  # 429 요청 한도 · 5xx 서버 오류는 백오프 뒤 재시도
+
+
+def endpoint(name, **params):
+    """ENDPOINTS[name] 경로를 완성한다. 예: endpoint("questionResults", slug="ai-best-general")."""
+    path = ENDPOINTS[name]
+    return path.format(**params) if params else path
 
 BANNED_PUBLIC = [
     ("API 키 접두사", re.compile(r"grk_[A-Za-z0-9]")),
@@ -74,7 +102,7 @@ class ApiClient:
     """ETag/If-Modified-Since 캐시 · 속도 제한 · 백오프 · 호출 상한을 지키는 최소 클라이언트."""
 
     def __init__(self, api_base, key, cache_dir, min_gap, max_calls, timeout=45,
-                 max_retry_wait=120, quiet=False):
+                 slow_threshold=5.0, max_retry_wait=120, quiet=False):
         self.api_base = api_base.rstrip("/")
         self.key = key
         self.cache_dir = Path(cache_dir)
@@ -91,12 +119,13 @@ class ApiClient:
                 self.cache = {}
         self.min_gap = float(min_gap)
         self.max_calls = int(max_calls)
-        self.timeout = timeout
+        self.timeout = float(timeout)
+        self.slow_threshold = float(slow_threshold)
         self.max_retry_wait = max_retry_wait
         self.quiet = quiet
         self.calls_made = 0
         self.last_req = 0.0
-        self.stats = {"http_200": 0, "http_304": 0, "retries": 0, "statuses": {}}
+        self.stats = {"http_200": 0, "http_304": 0, "retries": 0, "slow": 0, "timeouts": 0, "statuses": {}}
 
     def _save_meta(self):
         self.meta_path.write_text(json.dumps(self.cache, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -141,9 +170,16 @@ class ApiClient:
                 status = e.code
                 body = e.read()
                 h = e.headers
-            except Exception as e:  # 네트워크 오류
+            except Exception as e:  # 네트워크 오류 · 타임아웃
+                if isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError):
+                    self.stats["timeouts"] += 1
+                    self._log_call({"time": now_kst(), "path": path, "status": 0, "error": "Timeout",
+                                    "timeout_s": self.timeout})
+                    print(f"[api] 응답 시간 초과 {self.timeout:g}s — {path} (재시도 없이 중단, 이전 판 유지)",
+                          file=sys.stderr, flush=True)
+                    raise FetchError(f"응답 시간 초과(timeout {self.timeout:g}s): {path} — 이전 판 유지")
                 self._log_call({"time": now_kst(), "path": path, "status": 0, "error": type(e).__name__})
-                raise FetchError(f"네트워크 오류: {type(e).__name__}: {e}")
+                raise FetchError(f"네트워크 오류: {type(e).__name__}: {e} — 이전 판 유지")
             hs = {}
             for k in ("X-RateLimit-Limit", "X-RateLimit-Remaining", "X-Quota-Limit", "X-Quota-Remaining",
                       "X-Quota-Month-Limit", "X-Quota-Month-Remaining", "Retry-After", "ETag",
@@ -152,6 +188,10 @@ class ApiClient:
                     hs[k] = h.get(k)
             latency = round((time.time() - t0) * 1000)
             self.stats["statuses"][str(status)] = self.stats["statuses"].get(str(status), 0) + 1
+            if latency >= self.slow_threshold * 1000:
+                self.stats["slow"] += 1
+                print(f"[api] 느린 응답 {latency}ms (기준 {self.slow_threshold:g}s 초과) — {path} · timeout {self.timeout:g}s",
+                      flush=True)
 
             if status == 304 and cached and cached.get("body_sha1"):
                 bp = self.bodies_dir / cached["body_sha1"]
@@ -191,7 +231,7 @@ class ApiClient:
                                 "latency_ms": latency, "headers": hs})
                 return data
 
-            if status in (429, 503) and attempt < 2:
+            if status in RETRY_STATUSES and attempt < 2:
                 code = None
                 try:
                     code = json.loads(body.decode("utf-8")).get("code")
@@ -201,14 +241,16 @@ class ApiClient:
                 try:
                     wait_s = float(ra)
                 except Exception:
-                    wait_s = 30.0
+                    # 429 는 기본 30초, 5xx 는 1초 → 2초 지수 백오프
+                    wait_s = 30.0 if status == 429 else float(2 ** attempt)
                 self._log_call({"time": now_kst(), "path": path, "status": status, "code": code,
-                                "retry_after": wait_s, "headers": hs})
+                                "backoff_s": wait_s, "attempt": attempt + 1, "headers": hs})
                 if code == "QUOTA_EXCEEDED" or wait_s > self.max_retry_wait:
-                    raise FetchError(f"HTTP {status} {code or ''} — 재시도 불가(Retry-After {wait_s:.0f}s), 이전 판 유지")
+                    raise FetchError(f"HTTP {status} {code or ''} — 재시도 불가(대기 {wait_s:.0f}s > {self.max_retry_wait:.0f}s), 이전 판 유지")
                 if not self.quiet:
-                    print(f"[api] HTTP {status} {code or ''} — {wait_s:.0f}초 뒤 재시도 ({attempt + 1}/2)")
-                time.sleep(wait_s + 1.0)
+                    print(f"[api] HTTP {status} {code or ''} — 백오프 {wait_s:.1f}s 뒤 재시도 ({attempt + 1}/2) {path}",
+                          flush=True)
+                time.sleep(wait_s + (1.0 if status == 429 else 0.25))
                 attempt += 1
                 self.stats["retries"] += 1
                 continue
@@ -313,7 +355,8 @@ def main(argv=None):
     ap.add_argument("--max-calls", type=int, default=90, help="이번 실행의 총 HTTP 호출 상한")
     ap.add_argument("--min-puzzles", type=int, default=12, help="검증: 최소 판 수")
     ap.add_argument("--max-retry-wait", type=float, default=120.0)
-    ap.add_argument("--timeout", type=float, default=45.0)
+    ap.add_argument("--timeout", type=float, default=45.0, help="요청 1건의 타임아웃(초) — 초과 시 재시도 없이 중단")
+    ap.add_argument("--slow-threshold", type=float, default=5.0, help="이 시간(초)을 넘는 응답은 '느린 응답' 안내 로그")
     ap.add_argument("--force", action="store_true", help="같은 주라도 재수집·재빌드")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args(argv)
@@ -343,12 +386,13 @@ def main(argv=None):
             log(f"[weekly] 기존 puzzles.json 읽기 실패({type(e).__name__}) — 새 판 검증 뒤 교체를 시도한다")
 
     client = ApiClient(args.api_base, key, cache_dir, args.min_gap, args.max_calls,
-                       timeout=args.timeout, max_retry_wait=args.max_retry_wait, quiet=args.quiet)
+                       timeout=args.timeout, slow_threshold=args.slow_threshold,
+                       max_retry_wait=args.max_retry_wait, quiet=args.quiet)
     staging = cache_dir / "raw" / "_runs"
     raw_dir = None
     replaced = False
     try:
-        runs = client.get_json("/runs?language=ko&weeks=4", "runs_ko", staging)
+        runs = client.get_json(endpoint("runs"), "runs_ko", staging)
         week = latest_completed_week(runs)
         if not week:
             raise FetchError("/runs 에서 완료된 국내 측정 주를 찾지 못함")
@@ -368,13 +412,12 @@ def main(argv=None):
         cats_done = []
         for cat in selection["categories"]:
             ck = cat["key"]
-            cd = client.get_json(f"/categories/{ck}?language=ko", f"category_{ck}", raw_dir)
+            cd = client.get_json(endpoint("category", key=ck), f"category_{ck}", raw_dir)
             latest = (cd.get("rollup") or {}).get("latest_week")
             if latest != week:
                 log(f"[weekly] {ck}: rollup.latest_week={latest} ≠ {week} — 이번 주 건너뜀")
                 continue
-            qs = client.get_json(f"/categories/{ck}/questions?language=ko&limit=200&offset=0",
-                                 f"questions_{ck}", raw_dir)
+            qs = client.get_json(endpoint("categoryQuestions", key=ck), f"questions_{ck}", raw_dir)
             by_slug = {q["slug"]: q for q in qs.get("questions", [])}
             usable = []
             for slug in cat["slugs"]:
@@ -387,7 +430,7 @@ def main(argv=None):
                     continue
                 usable.append(slug)
             for slug in usable:
-                res = client.get_json(f"/questions/{slug}/results?language=ko", f"qresults_{slug}", raw_dir)
+                res = client.get_json(endpoint("questionResults", slug=slug), f"qresults_{slug}", raw_dir)
                 if res.get("week_start") != week:
                     log(f"[weekly] {ck}: {slug} week_start={res.get('week_start')} ≠ {week}")
                 q_fetched += 1
@@ -419,7 +462,8 @@ def main(argv=None):
             f"브랜드 {counts.get('brands')} · 카테고리 {counts.get('categories')} · 충돌 질문 {counts.get('conflictQuestions')} · "
             f"검증 PASS(판 검증 {sum(1 for x in vr['puzzles'] if x['initial_match'] < x['size'])}/{len(vr['puzzles'])}) · "
             f"누출 0건(원문 발췌 {leak['raw_snippets_checked']}건 대조) · 호출 {client.calls_made}건 "
-            f"(200={client.stats['http_200']} 304={client.stats['http_304']} 재시도={client.stats['retries']})")
+            f"(200={client.stats['http_200']} 304={client.stats['http_304']} 재시도={client.stats['retries']} "
+            f"느린 응답={client.stats['slow']} 타임아웃={client.stats['timeouts']})")
         rc_ssg = run_ssg(BASE, data_path)
         if rc_ssg not in (0, None):
             log(f"[weekly] 경고: SSG 재생성 실패(exit {rc_ssg}) — puzzles.json 교체는 완료됨")

@@ -1,8 +1,11 @@
-/* 〈딱 한 바퀴 / Close the Loop〉 — v4
- * GenRank.com API v2 오프라인 스냅샷에서 미리 정제한 public/data/puzzles.json만 읽는다.
+/* 〈딱 한 바퀴 / Close the Loop〉 — v4.1
+ * GenRank.com API v2 오프라인 스냅샷에서 미리 정제한 public/data/puzzles.json · data/insights.json만 읽는다.
  * 브라우저에서 API를 호출하지 않는다.
  * v4: 오늘의 판(KST 날짜 결정적 시드) · localStorage 푼 판 수/연속일 · 완성 뒤 다음 행동 3가지 ·
  *     화면에 GenRank.com 원문 URL 직접 표시 · 데이터 로드 실패/빈 필터 안내 · 결과 복사에 /play/{id}/ 절대 URL.
+ * v4.1: 느린 응답·타임아웃 UI — fetchJsonWithTimeout(AbortController, 10초 타임아웃) + 지연 안내 타이머(1.5초 초과 시
+ *       "데이터를 불러오는 데 시간이 걸리고 있어요. 잠시만 기다려 주세요…" 인라인 문구) · 타임아웃/네트워크 오류 시
+ *       "응답이 너무 늦거나 연결이 불안정해요." + `다시 시도` 버튼으로 복구.
  * SSG 개별 페이지(/play/{id}/)에서는 window.__GENRANK_BOOT__ = { dataUrl, puzzleId } 로 시작 판을 지정한다.
  */
 (function () {
@@ -10,6 +13,9 @@
 
   var BOOT = window.__GENRANK_BOOT__ || {};
   var DATA_URL = BOOT.dataUrl || 'data/puzzles.json';
+  var INSIGHTS_URL = BOOT.insightsUrl || DATA_URL.replace(/puzzles\.json(?:\?.*)?$/, 'insights.json');
+  var FETCH_TIMEOUT_MS = BOOT.fetchTimeoutMs || 10000;   // 10초 넘으면 AbortController로 요청 중단
+  var SLOW_NOTICE_MS = BOOT.slowNoticeMs || 1500;        // 1.5초 넘게 걸리면 느린 응답 안내 문구 표시
   var SVG_NS = 'http://www.w3.org/2000/svg';
   var VB = 640;
   var CX = 320;
@@ -37,7 +43,8 @@
     copyTimer: null,
     bound: false,
     progress: { solved: {}, streak: 0, last: null, best: 0 },
-    daily: null
+    daily: null,
+    insights: null
   };
 
   var adjCache = {};
@@ -1012,7 +1019,66 @@
     }
   }
 
-  /* ---------- 데이터 로드 · 실패 안내 ---------- */
+  /* ---------- 데이터 로드 · 느린 응답 · 실패 안내 (v4.1) ---------- */
+
+  var SLOW_TEXT = '데이터를 불러오는 데 시간이 걸리고 있어요. 잠시만 기다려 주세요…';
+  var LATE_TEXT = '응답이 너무 늦거나 연결이 불안정해요.';
+  var loadState = { seq: 0, slowTimer: null };
+  var insightsState = { seq: 0, slowTimer: null };
+
+  // 같은 요청이 겹쳐도 마지막 요청(seq)의 결과만 화면에 반영한다.
+  function fetchJsonWithTimeout(url, timeoutMs) {
+    var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+    var timer = null;
+    if (ctrl) timer = setTimeout(function () { ctrl.abort(); }, timeoutMs);
+    var clear = function () { if (timer) { clearTimeout(timer); timer = null; } };
+    return fetch(url, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) {
+        if (!r.ok) { var he = new Error('HTTP ' + r.status); he.code = 'HTTP'; throw he; }
+        return r.json().catch(function () { var pe = new Error('JSON parse'); pe.code = 'BAD_JSON'; throw pe; });
+      }, function () {
+        if (ctrl && ctrl.signal.aborted) {
+          var te = new Error('timeout ' + Math.round(timeoutMs / 1000) + 's');
+          te.code = 'TIMEOUT';
+          throw te;
+        }
+        var ne = new Error('network');
+        ne.code = 'NETWORK';
+        throw ne;
+      })
+      .then(function (data) { clear(); return data; },
+            function (err) { clear(); throw err; });
+  }
+
+  function loadStatusBox() {
+    var box = document.getElementById('load-status');
+    if (box) return box;
+    var host = document.querySelector('.game');
+    if (!host) return null;
+    box = document.createElement('div');
+    box.id = 'load-status';
+    box.className = 'load-status';
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-live', 'polite');
+    box.hidden = true;
+    var before = document.getElementById('load-error');
+    if (before && before.parentNode) before.parentNode.insertBefore(box, before);
+    else host.appendChild(box);
+    return box;
+  }
+
+  function showLoadStatus(text) {
+    var box = loadStatusBox();
+    if (!box) return;
+    box.innerHTML = '<span class="load-status__text">' + esc(text) + '</span>';
+    box.hidden = false;
+  }
+
+  function hideLoadStatus() {
+    if (loadState.slowTimer) { clearTimeout(loadState.slowTimer); loadState.slowTimer = null; }
+    var box = document.getElementById('load-status');
+    if (box) { box.hidden = true; box.innerHTML = ''; }
+  }
 
   function hideLoadError() {
     var box = $('#load-error');
@@ -1022,9 +1088,12 @@
   function showLoadError(err) {
     var box = $('#load-error');
     if (!box) return;
+    var late = !!(err && (err.code === 'TIMEOUT' || err.code === 'NETWORK'));
+    var detail = (late ? LATE_TEXT + ' ' : '') +
+      '잠시 뒤 다시 시도해 주세요. 데이터 파일을 읽지 못해 보드를 열 수 없습니다.';
     box.innerHTML =
       '<p class="load-error__title">퍼즐 데이터를 불러오지 못했어요.</p>' +
-      '<p class="load-error__text">잠시 뒤 다시 시도해 주세요. 데이터 파일을 읽지 못해 보드를 열 수 없습니다.' +
+      '<p class="load-error__text">' + detail +
       (err && err.message ? ' <span class="load-error__code">(' + esc(err.message) + ')</span>' : '') + '</p>' +
       '<button type="button" class="btn btn--solid" id="btn-retry">다시 시도</button>';
     box.hidden = false;
@@ -1034,11 +1103,79 @@
   }
 
   function loadData() {
+    var seq = ++loadState.seq;
     hideLoadError();
-    fetch(DATA_URL, { cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function (data) { init(data); })
-      .catch(function (err) { showLoadError(err); });
+    hideLoadStatus();
+    loadState.slowTimer = setTimeout(function () {
+      if (seq !== loadState.seq) return;
+      showLoadStatus(SLOW_TEXT);
+    }, SLOW_NOTICE_MS);
+    fetchJsonWithTimeout(DATA_URL, FETCH_TIMEOUT_MS)
+      .then(function (data) {
+        if (seq !== loadState.seq) return;
+        hideLoadStatus();
+        init(data);
+      })
+      .catch(function (err) {
+        if (seq !== loadState.seq) return;
+        hideLoadStatus();
+        showLoadError(err);
+      });
+  }
+
+  /* ---------- 데이터 인사이트(insights.json) 확인 — 같은 타임아웃·지연 안내 ---------- */
+
+  function insightsStatusBox() {
+    var sec = document.getElementById('insights');
+    if (!sec) return null;                      // 개별 판(/play/{id}/)에는 인사이트 섹션이 없다
+    var box = document.getElementById('insights-status');
+    if (box) return box;
+    box = document.createElement('p');
+    box.id = 'insights-status';
+    box.className = 'load-status load-status--insights';
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-live', 'polite');
+    box.hidden = true;
+    var head = sec.querySelector('.insights__head');
+    if (head && head.nextSibling) sec.insertBefore(box, head.nextSibling);
+    else sec.appendChild(box);
+    return box;
+  }
+
+  function hideInsightsStatus() {
+    if (insightsState.slowTimer) { clearTimeout(insightsState.slowTimer); insightsState.slowTimer = null; }
+    var box = document.getElementById('insights-status');
+    if (box) { box.hidden = true; box.innerHTML = ''; box.classList.remove('is-error'); }
+  }
+
+  function loadInsights() {
+    var box = insightsStatusBox();
+    if (!box) return;
+    hideInsightsStatus();
+    var seq = ++insightsState.seq;
+    insightsState.slowTimer = setTimeout(function () {
+      if (seq !== insightsState.seq) return;
+      box.classList.remove('is-error');
+      box.innerHTML = '<span class="load-status__text">' + esc(SLOW_TEXT) + '</span>';
+      box.hidden = false;
+    }, SLOW_NOTICE_MS);
+    fetchJsonWithTimeout(INSIGHTS_URL, FETCH_TIMEOUT_MS)
+      .then(function (ins) {
+        if (seq !== insightsState.seq) return;
+        hideInsightsStatus();
+        state.insights = ins;
+      })
+      .catch(function (err) {
+        if (seq !== insightsState.seq) return;
+        hideInsightsStatus();
+        var late = !!(err && (err.code === 'TIMEOUT' || err.code === 'NETWORK'));
+        box.classList.add('is-error');
+        box.innerHTML = '<span class="load-status__text">' +
+          esc(late ? LATE_TEXT : '데이터 인사이트를 새로 확인하지 못했어요.') +
+          ' 아래 정적 내용은 그대로 볼 수 있습니다.</span>' +
+          '<button type="button" class="btn btn--solid" id="btn-insights-retry">다시 시도</button>';
+        box.hidden = false;
+      });
   }
 
   /* ---------- 이벤트 연결 ---------- */
@@ -1137,6 +1274,10 @@
         loadData();
         return;
       }
+      if (e.target.closest('#btn-insights-retry')) {
+        loadInsights();
+        return;
+      }
       var a = e.target.closest('[data-open-puzzle]');
       if (a && state.byId) {
         var id = a.getAttribute('data-open-puzzle');
@@ -1166,4 +1307,5 @@
 
   bindStaticEvents();
   loadData();
+  loadInsights();
 })();

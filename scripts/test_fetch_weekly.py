@@ -7,6 +7,9 @@
   3) 새 주(2027-01-03 모의) 데이터로 성공하면 임시 파일 검증 뒤 원자적으로 교체된다.
      이어서 같은 서버에 다시 돌리면 ETag 캐시(304)로 최신 주를 확인하고 끝난다.
   4) 429 + Retry-After 를 받으면 자고 재시도해 성공한다.
+  5) 5xx(500) 은 지수 백오프로 재시도하고, 계속 실패하면 이전 판을 유지한다.
+  6) 느린 응답(--slow-threshold 초과)은 '느린 응답' 안내 로그를 남긴다.
+  7) 응답이 --timeout 을 넘으면 '응답 시간 초과'로 중단하고 이전 판을 유지한다.
 를 확인한다.
 
 모의 서버 데이터는 ../api_probe/raw · raw_v2 의 2026-12-27 응답을 2027-01-03 으로 옮긴 것이다.
@@ -25,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -55,7 +59,7 @@ def shift_strings(obj, old, new):
 
 class MockState:
     def __init__(self):
-        self.mode = "unchanged"   # unchanged | fail500 | ok | retry429
+        self.mode = "unchanged"   # unchanged | fail500 | ok | retry429 | retry500 | slow | hang
         self.hits = []
         self.retry_triggered = False
         self.lock = threading.Lock()
@@ -83,7 +87,7 @@ def build_body(path, query):
     # parts: api v2 ...
     route = parts[2:]
     mode = STATE.mode
-    week = OLD_WEEK if mode == "unchanged" else NEW_WEEK
+    week = OLD_WEEK if mode in ("unchanged", "slow", "hang", "retry500") else NEW_WEEK
 
     if route == ["runs"]:
         base = load_source_json("runs_ko.json")
@@ -130,15 +134,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
     def _send(self, status, body=b"", extra=None):
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Cache-Control", "private, max-age=60")
-        for k, v in (extra or {}).items():
-            self.send_header(k, v)
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        if body:
-            self.wfile.write(body)
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "private, max-age=60")
+            for k, v in (extra or {}).items():
+                self.send_header(k, v)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if body:
+                self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # 타임아웃으로 클라이언트가 먼저 끊은 경우(모의 hang 테스트)
 
     def do_GET(self):
         if self.headers.get("Authorization") != "Bearer dummy-test-key":
@@ -150,6 +157,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         mode = STATE.mode
         with STATE.lock:
             STATE.hits.append(path)
+        # 느린 응답 · 타임아웃 모의 지연
+        if path == "/api/v2/runs" and mode == "slow":
+            time.sleep(0.35)
+        if path == "/api/v2/runs" and mode == "hang":
+            time.sleep(2.5)
+        if path == "/api/v2/runs" and mode == "retry500" and not STATE.retry_triggered:
+            STATE.retry_triggered = True
+            self._send(500, json.dumps({"error": "mock failure", "code": "INTERNAL_ERROR"}).encode())
+            return
         try:
             data = build_body(path, query)
         except KeyError:
@@ -177,12 +193,12 @@ def sha256(p: Path):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-def run_fetch(api_base, data_path, cache_dir, extra=None):
+def run_fetch(api_base, data_path, cache_dir, extra=None, quiet=True):
     env = dict(os.environ)
     env["GENRANK_API_KEY"] = "dummy-test-key"
     cmd = [sys.executable, str(SCRIPT), "--api-base", api_base, "--data-path", str(data_path),
            "--cache-dir", str(cache_dir), "--min-gap", "0.02", "--max-calls", "90",
-           "--max-retry-wait", "30", "--quiet"] + (extra or [])
+           "--max-retry-wait", "30"] + (["--quiet"] if quiet else []) + (extra or [])
     r = subprocess.run(cmd, capture_output=True, text=True, env=env, cwd=str(MVP))
     return r
 
@@ -291,6 +307,29 @@ def main():
         check("5) --max-calls 5 예산 초과: exit≠0 · 파일 불변 · tmp 없음",
               r4.returncode != 0 and before3 == after3 and not (work3 / "public" / "data" / ".puzzles.json.tmp").exists(),
               f"rc={r4.returncode} hits={len(STATE.hits)}")
+
+        # ---------------------------------------------------------- 6) 5xx 백오프 재시도
+        STATE.reset("retry500")
+        r5 = run_fetch(api_base, real_data, tmp / "cache-retry500", quiet=False)
+        check("6) HTTP 500 1회 → 지수 백오프(1초) 뒤 재시도 성공 · '백오프' 상태 메시지 출력",
+              r5.returncode == 0 and STATE.retry_triggered and"HTTP 500" in r5.stdout and "백오프" in r5.stdout and
+              "재시도 (1/2)" in r5.stdout,
+              f"rc={r5.returncode} {r5.stdout.strip().splitlines()[0][:160] if r5.stdout.strip() else ''}")
+
+        # ---------------------------------------------------------- 7) 느린 응답 안내
+        STATE.reset("slow")
+        r6 = run_fetch(api_base, real_data, tmp / "cache-slow", ["--slow-threshold", "0.05"], quiet=False)
+        check("7) 느린 응답(350ms > 기준 0.05s): '느린 응답' 안내 로그 · exit 0 · 파일 불변",
+              r6.returncode == 0 and "느린 응답" in r6.stdout and sha256(real_data) == before,
+              f"rc={r6.returncode} {[l for l in r6.stdout.splitlines() if '느린 응답' in l][:1]}")
+
+        # ---------------------------------------------------------- 8) 타임아웃 중단
+        STATE.reset("hang")
+        r7 = run_fetch(api_base, real_data, tmp / "cache-hang", ["--timeout", "0.4"])
+        check("8) 응답 시간 초과(--timeout 0.4s): exit≠0 · '응답 시간 초과' · 이전 판 유지 · 파일 불변",
+              r7.returncode != 0 and "응답 시간 초과" in r7.stderr and "이전 판 유지" in r7.stderr and
+              sha256(real_data) == before,
+              f"rc={r7.returncode} {r7.stderr.strip().splitlines()[-1][:160] if r7.stderr.strip() else ''}")
     finally:
         srv.shutdown()
         srv.server_close()

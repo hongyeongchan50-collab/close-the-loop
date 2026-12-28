@@ -390,6 +390,43 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--vermilion); out
 .load-error__text { margin: 0 0 10px; font-size: 13.5px; line-height: 1.5; color: var(--ink); }
 .load-error__code { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); }
 
+/* 느린 응답·타임아웃 안내 (v4.1) — 1.5초 초과 시 인라인 문구 · 실패 시 '다시 시도' */
+.load-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--line-soft);
+  border-left: 4px solid var(--ink-soft);
+  background: var(--paper-deep);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.load-status__text { flex: 1 1 200px; }
+.load-status:not(.is-error)::before {
+  content: "";
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--line-soft);
+  border-top-color: var(--vermilion);
+  border-radius: 50%;
+  animation: load-status-spin 0.9s linear infinite;
+}
+.load-status.is-error {
+  border-style: solid;
+  border-color: var(--vermilion);
+  background: var(--vermilion-wash);
+}
+.load-status--insights { margin: 0 0 14px; }
+@keyframes load-status-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .load-status:not(.is-error)::before { animation: none; }
+}
+
 /* ───────── 상태 문장 ───────── */
 .hint-line {
   margin-top: 8px;
